@@ -8,11 +8,10 @@ import {
   ArrowLeft,
   BarChart3,
   CheckCircle2,
+  Code2,
   Download,
-  GitBranch,
   History,
   Redo2,
-  RotateCcw,
   Search,
   Sparkles,
   Table2,
@@ -24,8 +23,10 @@ import {
   getLocalDatasetBundle,
   navigateLocalVersion,
 } from "@/lib/local-engine";
+import { computeHealthScore, healthBgClass } from "@/lib/health-score";
 import type { LocalVersionRecord } from "@/lib/local-db";
 import type {
+  ColumnProfile,
   DatasetSummary,
   DatasetVersionMeta,
   OperationCall,
@@ -34,6 +35,40 @@ import type {
 import { OperationDrawer } from "@/components/OperationDrawer";
 import { AnalysisPanel } from "@/components/AnalysisPanel";
 import { AssistantPanel } from "@/components/AssistantPanel";
+import { VersionGraph } from "@/components/VersionGraph";
+import { CodeExportModal } from "@/components/CodeExportModal";
+import { SafeAutoPlanModal } from "@/components/SafeAutoPlanModal";
+
+function ColumnSparkline({ profile }: { profile?: ColumnProfile }) {
+  if (!profile) return null;
+  const pct = profile.completeness_pct;
+  const barColor =
+    pct >= 95 ? "bg-status-success" : pct >= 80 ? "bg-status-warn" : "bg-status-danger";
+  const top = profile.top_values.slice(0, 6);
+  const maxCnt = Math.max(1, ...top.map((t) => t.count));
+
+  return (
+    <div className="mt-1.5 space-y-1">
+      {/* Mini frequency sparkline bars */}
+      {top.length > 0 && (
+        <div className="flex items-end gap-[2px] h-3.5" aria-hidden="true">
+          {top.map((tv) => (
+            <span
+              key={tv.value}
+              title={`${tv.value}: ${tv.count}`}
+              className="flex-1 rounded-t-[1.5px] bg-accent/60 min-w-[3px]"
+              style={{ height: `${Math.max(18, Math.round((tv.count / maxCnt) * 100))}%` }}
+            />
+          ))}
+        </div>
+      )}
+      {/* Completeness health micro-bar */}
+      <div className="h-[2px] w-full overflow-hidden rounded-full bg-border-subtle">
+        <div className={`h-full ${barColor}`} style={{ width: `${pct}%` }} />
+      </div>
+    </div>
+  );
+}
 
 type TabKey = "data" | "profile" | "issues" | "history" | "analysis";
 
@@ -60,6 +95,8 @@ function WorkbenchInner() {
   const [drawerChannel, setDrawerChannel] = useState<"ui" | "ai-confirmed">("ui");
   const [aiOpen, setAiOpen] = useState(false);
   const [exportOpen, setExportOpen] = useState(false);
+  const [autoPlanOpen, setAutoPlanOpen] = useState(false);
+  const [codeExportOpen, setCodeExportOpen] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
 
   const load = useCallback(async () => {
@@ -88,10 +125,38 @@ function WorkbenchInner() {
     load();
   }, [load]);
 
+  // Wire global Cmd+K palette actions into the active dataset workbench
+  useEffect(() => {
+    const onOp = (e: Event) => {
+      const detail = (e as CustomEvent<{ operation?: string }>).detail;
+      if (detail?.operation) {
+        setDrawerOp(detail.operation);
+        setDrawerParams(undefined);
+        setDrawerChannel("ui");
+        setDrawerOpen(true);
+      }
+    };
+    const onAutoPlan = () => setAutoPlanOpen(true);
+    const onCodeExport = () => setCodeExportOpen(true);
+    window.addEventListener("sp:open-operation", onOp);
+    window.addEventListener("sp:open-autoplan", onAutoPlan);
+    window.addEventListener("sp:open-code-export", onCodeExport);
+    return () => {
+      window.removeEventListener("sp:open-operation", onOp);
+      window.removeEventListener("sp:open-autoplan", onAutoPlan);
+      window.removeEventListener("sp:open-code-export", onCodeExport);
+    };
+  }, []);
+
   const showToast = (msg: string) => {
     setToast(msg);
     setTimeout(() => setToast(null), 4000);
   };
+
+  const health = useMemo(
+    () => (version ? computeHealthScore(version.profile, version.issues) : null),
+    [version],
+  );
 
   const canUndo = Boolean(version?.parent_id);
   const canRedo = useMemo(
@@ -204,6 +269,16 @@ function WorkbenchInner() {
               <span className="shrink-0 rounded-full bg-bg-subtle border border-border px-2 py-0.5 font-mono text-[11px] font-medium text-text-secondary tabular-nums">
                 v{version.version_no}
               </span>
+              {health && (
+                <button
+                  type="button"
+                  onClick={() => setTab("profile")}
+                  title="View Data Health Scorecard"
+                  className={`shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-semibold tabular-nums transition-opacity hover:opacity-85 ${healthBgClass(health.overall)}`}
+                >
+                  Health {health.overall} · {health.grade}
+                </button>
+              )}
             </div>
             <p className="mt-0.5 text-[12px] text-text-muted tabular-nums">
               {version.rows.length.toLocaleString()} rows · {version.columns.length} columns ·{" "}
@@ -265,7 +340,7 @@ function WorkbenchInner() {
                   { fmt: "csv", label: "CSV (formula-safe)" },
                   { fmt: "xlsx", label: "Excel (.xlsx, formula-safe)" },
                   { fmt: "json", label: "JSON array" },
-                  { fmt: "html_report", label: "Quality Report (HTML/PDF)" },
+                  { fmt: "html_report", label: "Health Scorecard (HTML/PDF)" },
                 ] as const).map((item) => (
                   <button
                     key={item.fmt}
@@ -280,6 +355,18 @@ function WorkbenchInner() {
                     {item.label}
                   </button>
                 ))}
+                <div className="my-1 border-t border-border-subtle" />
+                <button
+                  type="button"
+                  onClick={() => {
+                    setExportOpen(false);
+                    setCodeExportOpen(true);
+                  }}
+                  className="flex w-full items-center gap-2 rounded-control px-3 py-2 text-left text-[12px] font-medium text-accent-text hover:bg-accent-soft/50"
+                >
+                  <Code2 className="h-3.5 w-3.5" />
+                  Export as SQL / Python
+                </button>
               </div>
             )}
           </div>
@@ -384,6 +471,7 @@ function WorkbenchInner() {
                   </th>
                   {version.columns.map((col) => {
                     const schema = version.schema.find((s) => s.name === col);
+                    const colProf = version.profile.columns.find((cp) => cp.name === col);
                     const sorted = sortBy === col;
                     return (
                       <th
@@ -395,7 +483,7 @@ function WorkbenchInner() {
                             setSortDir("asc");
                           }
                         }}
-                        className="cursor-pointer select-none whitespace-nowrap border-b border-r border-border-subtle px-3 py-2 hover:bg-bg-hover transition-colors"
+                        className="cursor-pointer select-none whitespace-nowrap border-b border-r border-border-subtle px-3 py-2 hover:bg-bg-hover transition-colors align-top min-w-[140px]"
                       >
                         <div className="flex items-center justify-between gap-2">
                           <span className="font-mono font-semibold text-text-primary">{col}</span>
@@ -404,6 +492,7 @@ function WorkbenchInner() {
                             {sorted ? (sortDir === "asc" ? " ↑" : " ↓") : ""}
                           </span>
                         </div>
+                        <ColumnSparkline profile={colProf} />
                       </th>
                     );
                   })}
@@ -454,6 +543,43 @@ function WorkbenchInner() {
       {/* TAB: PROFILE */}
       {tab === "profile" && (
         <div className="space-y-4">
+          {health && (
+            <div className="rounded-card border border-border bg-bg-surface p-5 shadow-surface">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-4">
+                <div>
+                  <h2 className="text-[16px] font-semibold text-text-primary">Data Health Scorecard</h2>
+                  <p className="text-[12px] text-text-muted mt-0.5">
+                    Deterministic composite score across completeness, uniqueness, validity, and consistency.
+                  </p>
+                </div>
+                <div className="flex items-center gap-3 shrink-0 tabular-nums">
+                  <span className={`rounded-full px-3 py-1 text-[13px] font-bold ${healthBgClass(health.overall)}`}>
+                    {health.overall} / 100 · Grade {health.grade}
+                  </span>
+                </div>
+              </div>
+              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                {Object.values(health.subscores).map((sub) => (
+                  <div key={sub.label} className="rounded-control border border-border bg-bg-page p-3 space-y-1.5">
+                    <div className="flex items-center justify-between text-[12px]">
+                      <span className="font-medium text-text-secondary">{sub.label}</span>
+                      <span className="font-semibold tabular-nums text-text-primary">{sub.score}</span>
+                    </div>
+                    <div className="h-1.5 w-full overflow-hidden rounded-full bg-bg-subtle">
+                      <div
+                        className={`h-full rounded-full ${
+                          sub.score >= 90 ? "bg-status-success" : sub.score >= 70 ? "bg-status-warn" : "bg-status-danger"
+                        }`}
+                        style={{ width: `${sub.score}%` }}
+                      />
+                    </div>
+                    <p className="text-[11px] text-text-muted">{sub.detail}</p>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
           <div className="grid gap-3 sm:grid-cols-4 tabular-nums">
             {[
               { label: "Total rows", value: version.profile.row_count.toLocaleString() },
@@ -536,8 +662,20 @@ function WorkbenchInner() {
       {/* TAB: ISSUES (Detection never alters data — PRD rule) */}
       {tab === "issues" && (
         <div className="space-y-3">
-          <div className="rounded-card border border-border bg-bg-surface px-4 py-3 text-[13px] text-text-secondary">
-            <strong className="text-text-primary">Detection and correction are separate:</strong> SheetPilot never auto-fixes issues. Review each finding below and open its previewable operation drawer when ready.
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-card border border-border bg-bg-surface px-4 py-3 text-[13px] text-text-secondary">
+            <span>
+              <strong className="text-text-primary">Detection and correction are separate:</strong> SheetPilot never auto-fixes issues. Review findings individually or bundle safe fixes below.
+            </span>
+            {version.issues.length > 0 && (
+              <button
+                type="button"
+                onClick={() => setAutoPlanOpen(true)}
+                className="shrink-0 inline-flex items-center gap-1.5 rounded-control bg-accent px-3.5 py-1.5 text-[12px] font-medium text-text-inverse hover:bg-accent-hover transition-colors"
+              >
+                <Sparkles className="h-3.5 w-3.5" />
+                Safe Auto-Plan
+              </button>
+            )}
           </div>
 
           {version.issues.length === 0 ? (
@@ -592,52 +730,10 @@ function WorkbenchInner() {
         </div>
       )}
 
-      {/* TAB: HISTORY (Branching version graph — never deletes!) */}
+      {/* TAB: HISTORY (Interactive SVG Branching Version DAG — never deletes!) */}
       {tab === "history" && (
         <div className="grid gap-5 lg:grid-cols-2">
-          <div className="rounded-card border border-border bg-bg-surface p-5 shadow-surface space-y-3">
-            <div className="flex items-center gap-2">
-              <GitBranch className="h-4 w-4 text-accent-text" />
-              <h2 className="text-[15px] font-semibold text-text-primary">Immutable version graph</h2>
-            </div>
-            <div className="space-y-2">
-              {versions.map((v) => (
-                <div
-                  key={v.id}
-                  className={`flex items-center justify-between gap-3 rounded-control border px-3.5 py-2.5 ${
-                    v.is_head
-                      ? "border-accent bg-accent-soft/40"
-                      : "border-border bg-bg-page"
-                  }`}
-                >
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-2">
-                      <span className="font-mono text-[12px] font-semibold text-text-primary">v{v.version_no}</span>
-                      {v.is_head && (
-                        <span className="rounded-full bg-accent px-2 py-0.5 text-[10px] font-medium text-text-inverse">
-                          HEAD
-                        </span>
-                      )}
-                      <span className="truncate text-[13px] text-text-primary">{v.label}</span>
-                    </div>
-                    <p className="mt-0.5 text-[11px] text-text-muted tabular-nums font-mono">
-                      {v.row_count.toLocaleString()} rows · {v.col_count} cols
-                    </p>
-                  </div>
-                  {!v.is_head && (
-                    <button
-                      type="button"
-                      onClick={() => handleNavigate(v.id)}
-                      className="shrink-0 inline-flex items-center gap-1 rounded-control border border-border bg-bg-surface px-2.5 py-1 text-[11px] font-medium text-text-primary hover:bg-bg-subtle"
-                    >
-                      <RotateCcw className="h-3 w-3" />
-                      Restore
-                    </button>
-                  )}
-                </div>
-              ))}
-            </div>
-          </div>
+          <VersionGraph versions={versions} onRestore={(vid) => handleNavigate(vid)} />
 
           <div className="rounded-card border border-border bg-bg-surface p-5 shadow-surface space-y-3">
             <h2 className="text-[15px] font-semibold text-text-primary">Operation audit trail</h2>
@@ -689,6 +785,27 @@ function WorkbenchInner() {
         version={version}
         onClose={() => setAiOpen(false)}
         onPreviewPlan={(op: OperationCall) => openTransform(op.operation, op.params, "ai-confirmed")}
+      />
+
+      {/* Deterministic Safe Auto-Plan Modal */}
+      <SafeAutoPlanModal
+        open={autoPlanOpen}
+        datasetId={summary.id}
+        version={version}
+        onClose={() => setAutoPlanOpen(false)}
+        onCommitted={async (msg) => {
+          await load();
+          showToast(msg);
+        }}
+      />
+
+      {/* Export Reproducible Pipeline Code (DuckDB SQL / Python) */}
+      <CodeExportModal
+        open={codeExportOpen}
+        datasetName={summary.name}
+        originalFilename={summary.original_filename}
+        history={history}
+        onClose={() => setCodeExportOpen(false)}
       />
     </div>
   );

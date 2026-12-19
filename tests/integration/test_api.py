@@ -128,3 +128,40 @@ def test_full_end_to_end_lifecycle_and_tenant_isolation(client: TestClient):
     assert deleted.status_code == 200
     assert deleted.json()["deleted"] is True
     assert client.get(f"/api/v1/datasets/{ds_id}", headers=h1).status_code == 404
+
+
+def test_health_score_and_pending_mcp_approvals_queue(client: TestClient):
+    h1 = _auth_header(client, "carol@example.com")
+    csv_bytes = (SAMPLE_DIR / "customers_messy.csv").read_bytes()
+    up = client.post(
+        "/api/v1/datasets/upload",
+        headers=h1,
+        files={"file": ("customers_messy.csv", csv_bytes, "text/csv")},
+    )
+    ds_id = up.json()["dataset"]["id"]
+
+    # Health score endpoint returns 0..100 & grade
+    hs = client.get(f"/api/v1/datasets/{ds_id}/health-score", headers=h1)
+    assert hs.status_code == 200
+    assert 0 <= hs.json()["overall"] <= 100
+    assert hs.json()["grade"] in ("A", "B", "C", "D", "F")
+
+    # Previewed plan appears in pending approvals queue -> can be rejected cleanly
+    plan = client.post(
+        f"/api/v1/datasets/{ds_id}/plans",
+        headers=h1,
+        json={"operations": [{"operation": "normalize_text", "params": {"columns": ["customer_name"], "trim": True}}]},
+    )
+    plan_id = plan.json()["plan_id"]
+    client.post(f"/api/v1/plans/{plan_id}/preview", headers=h1)
+
+    pending = client.get("/api/v1/mcp/pending-approvals", headers=h1)
+    assert pending.status_code == 200
+    assert any(p["plan_id"] == plan_id for p in pending.json()["pending"])
+
+    rej = client.post(f"/api/v1/plans/{plan_id}/reject", headers=h1)
+    assert rej.status_code == 200
+    assert rej.json()["status"] == "rejected"
+
+    pending_after = client.get("/api/v1/mcp/pending-approvals", headers=h1)
+    assert not any(p["plan_id"] == plan_id for p in pending_after.json()["pending"])

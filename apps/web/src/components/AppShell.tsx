@@ -9,12 +9,14 @@ import {
   GitCompareArrows,
   Layers,
   Moon,
+  Search,
   Settings,
   ShieldCheck,
   Sun,
   Workflow,
 } from "lucide-react";
 import { useAppStore } from "@/lib/store";
+import { CommandPalette } from "./CommandPalette";
 
 export function BrandLogo() {
   return (
@@ -84,7 +86,20 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             </nav>
           </div>
 
-          <div className="flex items-center gap-2.5 shrink-0">
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => window.dispatchEvent(new CustomEvent("sp:open-palette"))}
+              className="hidden sm:inline-flex items-center gap-2 rounded-control border border-border bg-bg-page px-2.5 py-1 text-[12px] text-text-muted hover:bg-bg-subtle hover:text-text-primary transition-colors"
+              aria-label="Open command palette"
+            >
+              <Search className="h-3.5 w-3.5" />
+              <span>Commands</span>
+              <kbd className="rounded border border-border bg-bg-surface px-1 py-0.2 font-mono text-[10px]">
+                ⌘K
+              </kbd>
+            </button>
+
             <Link
               href="/settings"
               title="Processing environment & privacy controls"
@@ -125,6 +140,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       </header>
 
       <main className="flex-1 min-w-0">{children}</main>
+      <CommandPalette />
     </div>
   );
 }

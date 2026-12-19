@@ -799,6 +799,91 @@ def create_app() -> FastAPI:
         db.commit()
         return {"approval_id": approval.id, "plan_id": plan.id, "plan_hash": plan.plan_hash, "status": plan.status}
 
+    @app.post("/api/v1/plans/{plan_id}/reject", tags=["plans"])
+    def reject_plan(plan_id: str, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+        plan = db.query(Plan).filter(Plan.id == plan_id, Plan.owner_id == user.id).first()
+        if not plan:
+            raise HTTPException(status_code=404, detail="Plan not found.")
+        if plan.status in ("committed", "rejected"):
+            raise HTTPException(status_code=409, detail=f"Plan is already {plan.status}.")
+        plan.status = "rejected"
+        _audit(db, "user", user.id, "plan.reject", "plan", plan.id)
+        db.commit()
+        return {"plan_id": plan.id, "status": plan.status}
+
+    @app.get("/api/v1/mcp/pending-approvals", tags=["mcp"])
+    def list_pending_approvals(user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+        """List previewed plans awaiting explicit human UI approval (Remote MCP / AI flow)."""
+        plans = (
+            db.query(Plan)
+            .filter(Plan.owner_id == user.id, Plan.status == "previewed")
+            .order_by(Plan.created_at.desc())
+            .all()
+        )
+        items = []
+        for p in plans:
+            ds = db.query(Dataset).filter(Dataset.id == p.dataset_id, Dataset.owner_id == user.id).first()
+            items.append(
+                {
+                    "plan_id": p.id,
+                    "plan_hash": p.plan_hash,
+                    "dataset_id": p.dataset_id,
+                    "dataset_name": ds.name if ds else "Unknown",
+                    "input_version_id": p.input_version_id,
+                    "operations": p.operations_json,
+                    "destructive": bool(p.destructive),
+                    "preview": p.preview_json,
+                    "expires_at": p.expires_at.isoformat(),
+                    "created_at": p.created_at.isoformat(),
+                }
+            )
+        return {"pending": items, "count": len(items)}
+
+    @app.get("/api/v1/datasets/{dataset_id}/health-score", tags=["datasets"])
+    def get_health_score(
+        dataset_id: str,
+        version: str | None = Query(default=None),
+        user: User = Depends(get_current_user),
+        db: Session = Depends(get_db),
+    ):
+        """Deterministic 0-100 Data Health Score (Completeness, Uniqueness, Validity, Consistency)."""
+        ds = _get_owned_dataset(db, user, dataset_id)
+        ver = _get_version(db, ds, version)
+        if not ver.profile_json:
+            tbl = get_blob_store().get_table(ver.blob_key)
+            profile, issues = build_profile_and_issues(tbl, ver.schema_json)
+            ver.profile_json = profile
+            ver.issues_json = issues
+            db.commit()
+        prof = ver.profile_json or {}
+        issues = ver.issues_json or []
+        rows = max(int(prof.get("row_count", 1)), 1)
+        cols = max(int(prof.get("col_count", 1)), 1)
+        completeness = max(0, min(100, round(float(prof.get("completeness_pct", 100.0)))))
+        key_dups = max([int(i.get("count", 0)) for i in issues if i.get("rule") == "DUP_KEY"] or [0])
+        exact_dups = int(prof.get("exact_duplicate_count", 0))
+        uniqueness = max(0, min(100, round(100 - (max(exact_dups, key_dups) / rows) * 140)))
+        validity_bad = sum(int(i.get("count", 0)) for i in issues if i.get("rule") in ("EMAIL_INVALID", "PHONE_INVALID", "NUM_RANGE"))
+        outliers = sum(int(i.get("count", 0)) for i in issues if i.get("rule") == "OUTLIER")
+        validity = max(0, min(100, round(100 - (validity_bad / (rows * min(cols, 3))) * 220 - (outliers / rows) * 12)))
+        cons_issues = [i for i in issues if i.get("rule") in ("WHITESPACE", "CATEGORY_VARIANTS", "TYPE_MIX", "DATE_AMBIG")]
+        cons_bad = sum(int(i.get("count", 0)) for i in cons_issues)
+        consistency = max(0, min(100, round(100 - len(cons_issues) * 4 - (cons_bad / (rows * min(cols, 4))) * 110)))
+        overall = round(completeness * 0.30 + uniqueness * 0.25 + validity * 0.25 + consistency * 0.20)
+        grade = "A" if overall >= 92 else "B" if overall >= 82 else "C" if overall >= 70 else "D" if overall >= 55 else "F"
+        return {
+            "dataset_id": ds.id,
+            "version_id": ver.id,
+            "overall": overall,
+            "grade": grade,
+            "subscores": {
+                "completeness": completeness,
+                "uniqueness": uniqueness,
+                "validity": validity,
+                "consistency": consistency,
+            },
+        }
+
     @app.post("/api/v1/plans/{plan_id}/commit", tags=["plans"])
     def commit_plan(
         plan_id: str,

@@ -11,6 +11,7 @@ import Papa from "papaparse";
 import * as XLSX from "xlsx";
 import registryJson from "@/data/registry.json";
 import { getLocalDB, type LocalDatasetRecord, type LocalVersionRecord } from "./local-db";
+import { computeHealthScore } from "./health-score";
 import type {
   CanonicalType,
   CellValue,
@@ -1728,22 +1729,38 @@ export function exportLocalVersion(
     return;
   }
 
-  // Self-contained printable HTML quality report (XSS-safe escaped)
+  // Self-contained Lighthouse-style printable HTML Data Health Scorecard (XSS-safe escaped)
   const esc = (s: string) =>
     s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
-  const html = `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"/><title>SheetPilot Quality Report — ${esc(dsName)}</title>
-<style>body{font-family:system-ui,-apple-system,sans-serif;max-width:960px;margin:40px auto;padding:0 24px;color:#0f172a;line-height:1.5}
-h1{font-size:26px;margin-bottom:4px}.meta{color:#64748b;font-size:13px;margin-bottom:24px}
-.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:28px}.kpi{border:1px solid #e2e8f0;border-radius:10px;padding:14px;background:#f8fafc}
-.kpi b{display:block;font-size:24px;font-variant-numeric:tabular-nums}.kpi span{font-size:11px;color:#64748b;text-transform:uppercase;letter-spacing:.05em}
-table{width:100%;border-collapse:collapse;font-size:13px;margin-bottom:24px}th,td{padding:8px 10px;border-bottom:1px solid #e2e8f0;text-align:left}th{background:#f8fafc}</style></head>
-<body><h1>SheetPilot Quality Report</h1><div class="meta">${esc(dsName)} · Version v${ver.version_no} · Generated ${new Date().toISOString().slice(0, 16).replace("T", " ")} UTC</div>
-<div class="kpis"><div class="kpi"><span>Rows</span><b>${ver.profile.row_count.toLocaleString()}</b></div><div class="kpi"><span>Columns</span><b>${ver.profile.col_count}</b></div><div class="kpi"><span>Completeness</span><b>${ver.profile.completeness_pct}%</b></div><div class="kpi"><span>Issues</span><b>${ver.issues.length}</b></div></div>
-<h2>Column Profile</h2><table><thead><tr><th>Column</th><th>Type</th><th>Completeness</th><th>Missing</th><th>Distinct</th></tr></thead><tbody>${ver.profile.columns.map((c) => `<tr><td><b>${esc(c.name)}</b></td><td>${esc(c.declared_type)}</td><td>${c.completeness_pct}%</td><td>${c.missing_total}</td><td>${c.distinct_count}</td></tr>`).join("")}</tbody></table>
-<h2>Detected Issues</h2><table><thead><tr><th>Rule</th><th>Column</th><th>Count</th><th>Summary</th></tr></thead><tbody>${ver.issues.length ? ver.issues.map((i) => `<tr><td>${esc(i.rule)}</td><td>${esc(i.column)}</td><td>${i.count}</td><td>${esc(i.summary)}</td></tr>`).join("") : `<tr><td colspan="4">No issues detected.</td></tr>`}</tbody></table>
-<h2>Operation History</h2><table><thead><tr><th>Operation</th><th>Rows</th><th>Affected</th><th>Actor</th></tr></thead><tbody>${(options?.history ?? []).map((h) => `<tr><td>${esc(h.op_name)}</td><td>${h.rows_before} → ${h.rows_after}</td><td>${h.rows_affected}</td><td>${esc(h.actor_type)}</td></tr>`).join("")}</tbody></table>
-</body></html>`;
-  triggerDownload(html, `${fileBase}_report.html`, "text/html;charset=utf-8");
+  const health = computeHealthScore(ver.profile, ver.issues);
+  const ringColor = health.overall >= 90 ? "#15803d" : health.overall >= 70 ? "#b45309" : "#b91c1c";
+  const subCards = Object.values(health.subscores)
+    .map(
+      (s) => `<div class="sub"><div class="sub-top"><span>${esc(s.label)}</span><b>${s.score}</b></div><div class="bar"><i style="width:${s.score}%;background:${s.score >= 90 ? "#15803d" : s.score >= 70 ? "#b45309" : "#b91c1c"}"></i></div><p>${esc(s.detail)}</p></div>`,
+    )
+    .join("");
+  const html = `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"/><title>SheetPilot Health Scorecard — ${esc(dsName)}</title>
+<style>body{font-family:system-ui,-apple-system,sans-serif;max-width:980px;margin:40px auto;padding:0 24px;color:#0f172a;background:#f8fafc;line-height:1.5}
+.card{background:#fff;border:1px solid #e2e8f0;border-radius:16px;padding:28px;box-shadow:0 1px 3px rgba(15,23,42,.05);margin-bottom:20px}
+.hero{display:flex;align-items:center;justify-content:space-between;gap:24px;flex-wrap:wrap}
+.badge{display:inline-block;padding:4px 10px;border-radius:999px;background:#e6f4f2;color:#0f625c;font-size:12px;font-weight:600;margin-bottom:8px}
+h1{font-size:28px;margin:0 0 4px;letter-spacing:-.02em}.meta{color:#64748b;font-size:13px}
+.score-box{display:flex;align-items:center;gap:16px}.circle{width:88px;height:88px;border-radius:999px;border:7px solid ${ringColor};display:flex;flex-direction:column;align-items:center;justify-content:center;font-variant-numeric:tabular-nums}
+.circle b{font-size:28px;line-height:1;color:${ringColor}}.circle span{font-size:11px;font-weight:700;color:#64748b}
+.subs{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-top:24px}.sub{border:1px solid #e2e8f0;border-radius:12px;padding:14px;background:#f8fafc}
+.sub-top{display:flex;justify-content:space-between;font-size:13px;margin-bottom:8px}.sub-top b{font-variant-numeric:tabular-nums}
+.bar{height:6px;background:#e2e8f0;border-radius:999px;overflow:hidden}.bar i{display:block;height:100%;border-radius:999px}.sub p{margin:8px 0 0;font-size:11px;color:#64748b}
+h2{font-size:16px;margin:0 0 12px;letter-spacing:-.01em}table{width:100%;border-collapse:collapse;font-size:13px}
+th,td{padding:9px 10px;border-bottom:1px solid #e2e8f0;text-align:left;vertical-align:top}th{background:#f8fafc;color:#475569;font-weight:600}
+.pill{display:inline-block;padding:2px 8px;border-radius:999px;font-size:11px;font-weight:600;background:#f1f5f9;color:#334155}
+footer{text-align:center;color:#94a3b8;font-size:12px;margin-top:24px}@media(max-width:700px){.subs{grid-template-columns:repeat(2,1fr)}}@media print{body{background:#fff;margin:0}}</style></head>
+<body><div class="card"><div class="hero"><div><span class="badge">SheetPilot Data Health Scorecard</span><h1>${esc(dsName)}</h1><div class="meta">Version v${ver.version_no} · ${ver.profile.row_count.toLocaleString()} rows × ${ver.profile.col_count} columns · Generated ${new Date().toISOString().slice(0, 16).replace("T", " ")} UTC</div></div>
+<div class="score-box"><div class="circle"><b>${health.overall}</b><span>GRADE ${health.grade}</span></div></div></div><div class="subs">${subCards}</div></div>
+<div class="card"><h2>Column Profile</h2><table><thead><tr><th>Column</th><th>Type</th><th>Completeness</th><th>Missing</th><th>Distinct</th></tr></thead><tbody>${ver.profile.columns.map((c) => `<tr><td><b>${esc(c.name)}</b></td><td><span class="pill">${esc(c.declared_type)}</span></td><td>${c.completeness_pct}%</td><td>${c.missing_total}</td><td>${c.distinct_count}</td></tr>`).join("")}</tbody></table></div>
+<div class="card"><h2>Detected Quality Findings (${ver.issues.length})</h2><table><thead><tr><th>Rule</th><th>Column</th><th>Count</th><th>Summary</th><th>Method</th></tr></thead><tbody>${ver.issues.length ? ver.issues.map((i) => `<tr><td><span class="pill">${esc(i.rule)}</span></td><td>${esc(i.column)}</td><td>${i.count}</td><td>${esc(i.summary)}</td><td>${esc(i.method)}</td></tr>`).join("") : `<tr><td colspan="5">All data-quality checks passed cleanly.</td></tr>`}</tbody></table></div>
+<div class="card"><h2>Transformation Audit Trail</h2><table><thead><tr><th>Operation</th><th>Rows</th><th>Affected</th><th>Actor</th></tr></thead><tbody>${(options?.history ?? []).map((h) => `<tr><td><b>${esc(h.op_name)}</b></td><td>${h.rows_before} → ${h.rows_after}</td><td>${h.rows_affected}</td><td>${esc(h.actor_type)}</td></tr>`).join("")}</tbody></table></div>
+<footer>Generated deterministically by SheetPilot · Detection never alters source data · Original bytes preserved &amp; reversible.</footer></body></html>`;
+  triggerDownload(html, `${fileBase}_health_report.html`, "text/html;charset=utf-8");
 }
 
 export async function listLocalWorkflows(): Promise<SavedWorkflow[]> {

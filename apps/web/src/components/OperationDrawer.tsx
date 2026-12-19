@@ -65,6 +65,7 @@ export function OperationDrawer({
   const [busy, setBusy] = useState(false);
   const [mappingText, setMappingText] = useState("");
   const [savedNotice, setSavedNotice] = useState(false);
+  const [previewMode, setPreviewMode] = useState<"diff" | "table">("diff");
 
   const spec = useMemo(
     () => OPERATION_REGISTRY.find((s) => s.name === opName) ?? OPERATION_REGISTRY[0],
@@ -593,30 +594,128 @@ export function OperationDrawer({
                 </p>
               )}
 
-              <div className="overflow-x-auto rounded-control border border-border bg-bg-surface">
-                <table className="w-full text-left text-[11px] border-collapse">
-                  <thead className="bg-bg-subtle">
-                    <tr>
-                      {staged.columns.slice(0, 6).map((c) => (
-                        <th key={c} className="whitespace-nowrap border-b border-border px-2.5 py-1.5 font-mono font-medium text-text-secondary">
-                          {c}
-                        </th>
-                      ))}
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-border-subtle">
-                    {staged.summary.sample_after.slice(0, 5).map((r, i) => (
-                      <tr key={i}>
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[11px] font-medium text-text-muted">Preview view</span>
+                <div className="inline-flex rounded-control bg-bg-surface border border-border p-0.5 text-[11px]">
+                  <button
+                    type="button"
+                    onClick={() => setPreviewMode("diff")}
+                    className={`rounded px-2 py-0.5 font-medium transition-colors ${
+                      previewMode === "diff" ? "bg-accent-soft text-accent-text" : "text-text-secondary"
+                    }`}
+                  >
+                    Visual Diff
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setPreviewMode("table")}
+                    className={`rounded px-2 py-0.5 font-medium transition-colors ${
+                      previewMode === "table" ? "bg-accent-soft text-accent-text" : "text-text-secondary"
+                    }`}
+                  >
+                    Output Table
+                  </button>
+                </div>
+              </div>
+
+              {previewMode === "diff" ? (
+                <div className="overflow-x-auto rounded-control border border-border bg-bg-surface">
+                  <table className="w-full text-left text-[11px] border-collapse">
+                    <thead className="bg-bg-subtle">
+                      <tr>
+                        <th className="whitespace-nowrap border-b border-border px-2 py-1.5 font-mono font-medium text-text-muted w-12">Row</th>
+                        {staged.columns.slice(0, 6).map((c) => {
+                          const isAdded = staged.summary.columns_added.includes(c);
+                          return (
+                            <th
+                              key={c}
+                              className={`whitespace-nowrap border-b border-border px-2.5 py-1.5 font-mono font-medium ${
+                                isAdded ? "bg-status-successSoft text-status-success" : "text-text-secondary"
+                              }`}
+                            >
+                              {isAdded ? `+ ${c}` : c}
+                            </th>
+                          );
+                        })}
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-border-subtle">
+                      {(() => {
+                        const afterById = new Map(staged.rows.map((r) => [r.__row_id, r]));
+                        return version.rows.slice(0, 10).map((bRow) => {
+                          const aRow = afterById.get(bRow.__row_id);
+                          const removed = !aRow;
+                          return (
+                            <tr key={bRow.__row_id} className={removed ? "bg-status-dangerSoft/60" : ""}>
+                              <td className="px-2 py-1 font-mono text-text-muted tabular-nums">
+                                {removed ? `−${bRow.__row_id}` : bRow.__row_id}
+                              </td>
+                              {staged.columns.slice(0, 6).map((c) => {
+                                const beforeVal = bRow[c];
+                                const afterVal = aRow ? aRow[c] : beforeVal;
+                                const isAddedCol = staged.summary.columns_added.includes(c);
+                                const changed = !removed && !isAddedCol && String(beforeVal ?? "__N__") !== String(afterVal ?? "__N__");
+                                if (removed) {
+                                  return (
+                                    <td key={c} className="whitespace-nowrap max-w-[140px] truncate px-2.5 py-1 font-mono text-status-danger line-through">
+                                      {beforeVal === null || beforeVal === "" ? "null" : String(beforeVal)}
+                                    </td>
+                                  );
+                                }
+                                if (isAddedCol) {
+                                  return (
+                                    <td key={c} className="whitespace-nowrap max-w-[140px] truncate bg-status-successSoft/40 px-2.5 py-1 font-mono text-status-success">
+                                      {afterVal === null || afterVal === "" ? "null" : String(afterVal)}
+                                    </td>
+                                  );
+                                }
+                                if (changed) {
+                                  return (
+                                    <td key={c} className="whitespace-nowrap max-w-[180px] truncate bg-status-warnSoft/60 px-2.5 py-1 font-mono">
+                                      <span className="text-status-danger line-through mr-1">{beforeVal === null || beforeVal === "" ? "∅" : String(beforeVal)}</span>
+                                      <span className="text-status-success font-medium">→ {afterVal === null || afterVal === "" ? "∅" : String(afterVal)}</span>
+                                    </td>
+                                  );
+                                }
+                                return (
+                                  <td key={c} className="whitespace-nowrap max-w-[140px] truncate px-2.5 py-1 font-mono text-text-primary">
+                                    {afterVal === null || afterVal === "" ? <span className="text-text-muted italic">null</span> : String(afterVal)}
+                                  </td>
+                                );
+                              })}
+                            </tr>
+                          );
+                        });
+                      })()}
+                    </tbody>
+                  </table>
+                </div>
+              ) : (
+                <div className="overflow-x-auto rounded-control border border-border bg-bg-surface">
+                  <table className="w-full text-left text-[11px] border-collapse">
+                    <thead className="bg-bg-subtle">
+                      <tr>
                         {staged.columns.slice(0, 6).map((c) => (
-                          <td key={c} className="whitespace-nowrap max-w-[140px] truncate px-2.5 py-1 font-mono text-text-primary">
-                            {r[c] === null || r[c] === "" ? <span className="text-text-muted italic">null</span> : String(r[c])}
-                          </td>
+                          <th key={c} className="whitespace-nowrap border-b border-border px-2.5 py-1.5 font-mono font-medium text-text-secondary">
+                            {c}
+                          </th>
                         ))}
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+                    </thead>
+                    <tbody className="divide-y divide-border-subtle">
+                      {staged.summary.sample_after.slice(0, 6).map((r, i) => (
+                        <tr key={i}>
+                          {staged.columns.slice(0, 6).map((c) => (
+                            <td key={c} className="whitespace-nowrap max-w-[140px] truncate px-2.5 py-1 font-mono text-text-primary">
+                              {r[c] === null || r[c] === "" ? <span className="text-text-muted italic">null</span> : String(r[c])}
+                            </td>
+                          ))}
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
 
               {isDestructive && (
                 <label className="flex cursor-pointer items-start gap-2 rounded-control border border-status-danger/30 bg-bg-surface px-3 py-2.5 text-[12px] text-text-primary">

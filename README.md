@@ -1,5 +1,9 @@
 # SheetPilot
 
+[![CI](https://github.com/syed-fouzaan/SheetPilot/actions/workflows/ci.yml/badge.svg)](https://github.com/syed-fouzaan/SheetPilot/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-0f766e.svg)](./LICENSE)
+[![Live Demo](https://img.shields.io/badge/Live-sheetpilot--workspace.netlify.app-0f766e)](https://sheetpilot-workspace.netlify.app)
+
 > **Your data. Clean, understood and ready to use.**
 
 SheetPilot is a free, open-source, **local-first** deterministic data workspace. Upload **CSV, XLSX, or JSON** files, understand data-quality issues, preview reversible transformations bound by canonical SHA-256 plan hashes, compare/join datasets, analyze with interactive charts, and export formula-safe outputs — through a polished Web UI, an optional **Google Gemini** planner, or **MCP-compatible AI clients**.
@@ -13,7 +17,15 @@ SheetPilot is a free, open-source, **local-first** deterministic data workspace.
   - *Cleaning:* `remove_duplicates`, `flag_duplicates`, `handle_missing`, `normalize_text`, `normalize_dates`, `validate_numeric`, `normalize_categories`, `flag_outliers`, `normalize_phone`, `validate_email`
   - *Transform:* `rename_columns`, `reorder_columns`, `remove_columns`, `filter_rows`, `sort_rows`, `change_type`, `split_column`, `combine_columns`
 - **Hardened Ingestion & Quality Rules:** Magic-byte sniffing, executable/macro rejection, XLSX zip-bomb guard, nested JSON dot-path flattening, and 10 transparent data-quality rules (`MISSING`, `DUP_EXACT`, `DUP_KEY`, `TYPE_MIX`, `DATE_AMBIG`, `EMAIL_INVALID`, `PHONE_INVALID`, `CATEGORY_VARIANTS`, `OUTLIER`, `WHITESPACE`). Detection never auto-fixes data.
-- **Preview → Approve → Commit & Branching Undo/Redo:** Immutable version tree where originals are never overwritten.
+- **Preview → Approve → Commit & Visual Cell Diff:** Toggle between inline red/amber/green cell-level diff and output table inside the Operation Drawer.
+- **Data Health Scorecard (`0–100`, Grade A–F):** Live weighted score across Completeness, Uniqueness, Validity, and Consistency + Lighthouse-style printable HTML/PDF scorecard export.
+- **Deterministic Safe Auto-Plan (Zero AI):** One click bundles non-destructive fixes into a checkbox-controlled multi-step preview with live before → after health score delta.
+- **`⌘K` / `Ctrl+K` Command Palette:** Jump to any page, run any of the 18 operations, trigger Auto-Plan, export SQL/Python, or toggle dark mode with keyboard shortcuts.
+- **Column-Header Sparklines & Health Micro-Bars:** Instant frequency distribution bars and completeness strips directly inside every column header.
+- **Interactive SVG Branching Version DAG:** Visual parent → child version tree with non-destructive undo/redo, checkout, and sibling branches.
+- **Reproducible Code Export:** Export your dataset's exact committed history as standalone **DuckDB SQL (`.sql`)** or **Python (`.py`)** scripts.
+- **AI Safety & Evaluation Suite (`tests/evaluation/`):** Automated CI benchmark testing tool-selection validity, fuzzy column suggestions, schema strictness, prompt-injection fencing, and disclosure levels 0–3.
+- **Remote MCP Pending Approval Queue:** Backend endpoints (`/api/v1/mcp/pending-approvals`, `/api/v1/plans/{id}/reject`) so external AI clients never bypass human approval.
 - **Compare & Join Datasets:** Side-by-side diffs with duplicate-key warnings, plus inner/left joins.
 - **Analysis Studio & Read-Only Query Panel:** Bar, line, pie, histogram, scatter, and box-plot stats (Recharts), Pearson correlation, and guarded `SELECT`-only query panel.
 - **Formula-Safe Exports:** CSV (optional UTF-8 BOM), XLSX, JSON, and printable HTML Quality Reports with `= + - @` formula-injection neutralization enabled by default.
