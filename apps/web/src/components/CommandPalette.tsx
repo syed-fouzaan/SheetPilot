@@ -3,6 +3,7 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
+  Activity,
   ArrowRight,
   BookOpen,
   Code2,
@@ -67,6 +68,7 @@ export function CommandPalette() {
       { id: "nav-home", group: "Navigate", title: "Workspace Hub", subtitle: "Upload or reopen local datasets", icon: Layers, action: () => router.push("/") },
       { id: "nav-compare", group: "Navigate", title: "Compare & Join Datasets", subtitle: "Side-by-side diffs and merges", icon: GitCompareArrows, action: () => router.push("/compare") },
       { id: "nav-workflows", group: "Navigate", title: "Saved Workflows", subtitle: "Replay cleaning recipes across files", icon: Workflow, action: () => router.push("/workflows") },
+      { id: "nav-observability", group: "Navigate", title: "Observability, Evals & LLMOps", subtitle: "Costs, timings, eval suite & debug traces", icon: Activity, action: () => router.push("/observability") },
       { id: "nav-docs", group: "Navigate", title: "Docs, Spec & MCP Setup", subtitle: "18 operations & Claude/Cursor config", icon: BookOpen, action: () => router.push("/docs") },
       { id: "nav-settings", group: "Navigate", title: "Settings & Privacy", subtitle: "Render backend URL, auth & Gemini key", icon: Settings, action: () => router.push("/settings") },
       { id: "act-theme", group: "Actions", title: `Switch to ${theme === "light" ? "Dark" : "Light"} Theme`, subtitle: "Toggle interface appearance", icon: theme === "light" ? Moon : Sun, action: () => toggleTheme() },

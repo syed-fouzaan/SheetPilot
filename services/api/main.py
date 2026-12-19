@@ -1332,7 +1332,56 @@ def create_app() -> FastAPI:
             sample_rows=samples,
             masked_columns=req.masked_columns,
         )
+        _audit(db, "ai", user.id, "ai.plan", "dataset", req.dataset_id or "none", result="ok" if result.ok else "error")
+        db.commit()
         return result.to_dict()
+
+    # ------------------------------------------------------------------
+    # Observability, LLMOps & Debug Audit Endpoints
+    # ------------------------------------------------------------------
+    @app.get("/api/v1/observability/summary", tags=["observability"])
+    def observability_summary(user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+        dataset_count = db.query(Dataset).filter(Dataset.owner_id == user.id).count()
+        dataset_ids = [d.id for d in db.query(Dataset.id).filter(Dataset.owner_id == user.id).all()]
+        version_count = db.query(DatasetVersion).filter(DatasetVersion.dataset_id.in_(dataset_ids)).count() if dataset_ids else 0
+        op_count = db.query(OperationRecord).filter(OperationRecord.dataset_id.in_(dataset_ids)).count() if dataset_ids else 0
+        pending_count = db.query(Plan).filter(Plan.owner_id == user.id, Plan.status == "previewed").count()
+        audit_rows = db.query(AuditLog).filter(AuditLog.actor_id == user.id).all()
+        ai_calls = sum(1 for a in audit_rows if a.action == "ai.plan")
+        errors = sum(1 for a in audit_rows if a.result != "ok")
+        return {
+            "dataset_count": dataset_count,
+            "version_count": version_count,
+            "operation_count": op_count,
+            "pending_mcp_approvals": pending_count,
+            "audit_event_count": len(audit_rows),
+            "ai_calls": ai_calls,
+            "error_count": errors,
+        }
+
+    @app.get("/api/v1/observability/events", tags=["observability"])
+    def observability_events(limit: int = Query(default=100, ge=1, le=500), user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+        rows = (
+            db.query(AuditLog)
+            .filter(AuditLog.actor_id == user.id)
+            .order_by(AuditLog.ts.desc())
+            .limit(limit)
+            .all()
+        )
+        return {
+            "events": [
+                {
+                    "id": r.id,
+                    "ts": r.ts.isoformat(),
+                    "actor_type": r.actor_type,
+                    "action": r.action,
+                    "resource_type": r.resource_type,
+                    "resource_id": r.resource_id,
+                    "result": r.result,
+                }
+                for r in rows
+            ]
+        }
 
     return app
 

@@ -12,6 +12,7 @@ import * as XLSX from "xlsx";
 import registryJson from "@/data/registry.json";
 import { getLocalDB, type LocalDatasetRecord, type LocalVersionRecord } from "./local-db";
 import { computeHealthScore } from "./health-score";
+import { recordTelemetry, timedOp } from "./observability";
 import type {
   CanonicalType,
   CellValue,
@@ -167,6 +168,16 @@ export interface LocalFileInspection {
 }
 
 export async function inspectAndParseLocalFile(
+  file: File,
+  options?: { sheetName?: string; delimiter?: string },
+): Promise<LocalFileInspection> {
+  return timedOp(
+    { category: "upload", name: `parse.${file.name.split(".").pop()?.toLowerCase() || "file"}`, meta: { size_bytes: file.size } },
+    async () => _inspectAndParseLocalFileInner(file, options),
+  );
+}
+
+async function _inspectAndParseLocalFileInner(
   file: File,
   options?: { sheetName?: string; delimiter?: string },
 ): Promise<LocalFileInspection> {
@@ -1213,6 +1224,22 @@ export async function previewLocalPlan(
   version: LocalVersionRecord,
   operations: OperationCall[],
 ): Promise<StagedLocalPreview> {
+  return timedOp(
+    {
+      category: "engine",
+      name: `preview.${operations.length === 1 ? operations[0].operation : `chain_${operations.length}`}`,
+      dataset_id: datasetId,
+      rows_processed: version.rows.length,
+    },
+    async () => _previewLocalPlanInner(datasetId, version, operations),
+  );
+}
+
+async function _previewLocalPlanInner(
+  datasetId: string,
+  version: LocalVersionRecord,
+  operations: OperationCall[],
+): Promise<StagedLocalPreview> {
   if (!operations.length) throw new Error("Add at least one operation to preview.");
   let currRows = version.rows;
   let currCols = version.columns;
@@ -1320,6 +1347,22 @@ export async function createLocalDataset(
   customName?: string,
   typeOverrides?: Record<string, CanonicalType>,
 ): Promise<DatasetSummary> {
+  return timedOp(
+    {
+      category: "upload",
+      name: "dataset.create_and_profile",
+      rows_processed: parsed.rows.length,
+      meta: { cols: parsed.raw_columns.length, format: parsed.format },
+    },
+    async () => _createLocalDatasetInner(parsed, customName, typeOverrides),
+  );
+}
+
+async function _createLocalDatasetInner(
+  parsed: LocalFileInspection,
+  customName?: string,
+  typeOverrides?: Record<string, CanonicalType>,
+): Promise<DatasetSummary> {
   const db = getLocalDB();
   const now = new Date().toISOString();
   const dsId = uid();
@@ -1412,6 +1455,25 @@ export async function getLocalDatasetBundle(datasetId: string): Promise<{
 }
 
 export async function commitApprovedLocalPlan(
+  datasetId: string,
+  inputVersionId: string,
+  operations: OperationCall[],
+  staged: StagedLocalPreview,
+  channel: "ui" | "ai-confirmed" = "ui",
+): Promise<LocalVersionRecord> {
+  return timedOp(
+    {
+      category: "engine",
+      name: `commit.${operations.length === 1 ? operations[0].operation : `chain_${operations.length}`}`,
+      dataset_id: datasetId,
+      rows_processed: staged.rows.length,
+      meta: { channel, rows_affected: staged.summary.rows_affected, destructive: staged.summary.destructive },
+    },
+    async () => _commitApprovedLocalPlanInner(datasetId, inputVersionId, operations, staged, channel),
+  );
+}
+
+async function _commitApprovedLocalPlanInner(
   datasetId: string,
   inputVersionId: string,
   operations: OperationCall[],
@@ -1696,9 +1758,19 @@ export function exportLocalVersion(
   format: "csv" | "xlsx" | "json" | "html_report",
   options?: { sanitizeFormulas?: boolean; utf8Bom?: boolean; history?: OperationRecordMeta[] },
 ) {
+  const t0 = typeof performance !== "undefined" ? performance.now() : 0;
   const sanitize = options?.sanitizeFormulas !== false;
   const base = dsName.replace(/\.[^.]+$/, "").replace(/[^A-Za-z0-9_-]+/g, "_") || "dataset";
   const fileBase = `${base}_v${ver.version_no}`;
+  void recordTelemetry({
+    category: "export",
+    name: `export.${format}`,
+    dataset_id: ver.dataset_id,
+    status: "ok",
+    duration_ms: typeof performance !== "undefined" ? performance.now() - t0 : 0,
+    rows_processed: ver.rows.length,
+    meta: { sanitize_formulas: sanitize },
+  });
 
   if (format === "csv") {
     const data = ver.rows.map((r) => ver.columns.map((c) => sanitizeCellForExport(r[c], sanitize)));

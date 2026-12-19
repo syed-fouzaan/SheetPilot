@@ -16,6 +16,7 @@ interface AppState {
   geminiModel: string;
   aiDisclosureLevel: AIDisclosureLevel;
   telemetryOptIn: boolean;
+  monthlyBudgetUsd: number;
 
   setTheme: (theme: AppTheme) => void;
   toggleTheme: () => void;
@@ -26,6 +27,7 @@ interface AppState {
   setGeminiModel: (model: string) => void;
   setAiDisclosureLevel: (level: AIDisclosureLevel) => void;
   setTelemetryOptIn: (enabled: boolean) => void;
+  setMonthlyBudgetUsd: (budget: number) => void;
   hydrate: () => void;
 }
 
@@ -41,6 +43,7 @@ export const useAppStore = create<AppState>((set, get) => ({
   geminiModel: "gemini-2.5-flash",
   aiDisclosureLevel: 1,
   telemetryOptIn: false,
+  monthlyBudgetUsd: 5.0,
 
   setTheme: (theme) => {
     set({ theme });
@@ -71,6 +74,10 @@ export const useAppStore = create<AppState>((set, get) => ({
   setGeminiModel: (geminiModel) => set({ geminiModel }),
   setAiDisclosureLevel: (aiDisclosureLevel) => set({ aiDisclosureLevel }),
   setTelemetryOptIn: (telemetryOptIn) => set({ telemetryOptIn }),
+  setMonthlyBudgetUsd: (monthlyBudgetUsd) => {
+    set({ monthlyBudgetUsd });
+    if (typeof window !== "undefined") localStorage.setItem("sp_budget_usd", String(monthlyBudgetUsd));
+  },
 
   hydrate: () => {
     if (typeof window === "undefined") return;
@@ -89,12 +96,14 @@ export const useAppStore = create<AppState>((set, get) => ({
       savedUser = null;
     }
 
+    const savedBudget = Number(localStorage.getItem("sp_budget_usd"));
     set({
       theme: initialTheme,
       processingMode: savedMode === "hosted" ? "hosted" : "local",
       apiUrl: savedUrl || DEFAULT_API_URL,
       authToken: savedToken,
       authUser: savedUser,
+      monthlyBudgetUsd: Number.isFinite(savedBudget) && savedBudget > 0 ? savedBudget : 5.0,
     });
   },
 }));

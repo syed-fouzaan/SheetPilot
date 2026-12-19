@@ -5,6 +5,7 @@ import Link from "next/link";
 import { AlertTriangle, Eye, Lock, Send, Sparkles, X } from "lucide-react";
 import { OPERATION_REGISTRY } from "@/lib/local-engine";
 import { apiPlanWithGeminiDirect } from "@/lib/remote-api";
+import { estimateCostUsd, estimateTokens, recordTelemetry } from "@/lib/observability";
 import { useAppStore, type AIDisclosureLevel } from "@/lib/store";
 import type { LocalVersionRecord } from "@/lib/local-db";
 import type { OperationCall } from "@/lib/types";
@@ -58,6 +59,14 @@ export function AssistantPanel({ open, version, onClose, onPreviewPlan }: Props)
     setError(null);
     setPlan(null);
     if (aiDisclosureLevel === 0) {
+      await recordTelemetry({
+        category: "security",
+        name: "ai.blocked_level_0",
+        status: "blocked",
+        duration_ms: 0,
+        dataset_id: version.dataset_id,
+        payload_level: 0,
+      });
       setError("AI assistant is disabled at Level 0. Choose Level 1–3 to send schema context.");
       return;
     }
@@ -66,6 +75,8 @@ export function AssistantPanel({ open, version, onClose, onPreviewPlan }: Props)
       return;
     }
     setBusy(true);
+    const t0 = performance.now();
+    const tokensIn = estimateTokens(prompt + JSON.stringify(contextPayload)) + 420;
     try {
       const registrySummary = OPERATION_REGISTRY.map((s) => ({
         operation: s.name,
@@ -80,9 +91,37 @@ export function AssistantPanel({ open, version, onClose, onPreviewPlan }: Props)
         contextPayload,
         registrySummary,
       );
+      const tokensOut = estimateTokens(JSON.stringify(result));
+      await recordTelemetry({
+        category: "ai",
+        name: "gemini.plan",
+        status: "ok",
+        duration_ms: performance.now() - t0,
+        dataset_id: version.dataset_id,
+        model: geminiModel,
+        payload_level: aiDisclosureLevel,
+        tokens_in: tokensIn,
+        tokens_out: tokensOut,
+        cost_usd: estimateCostUsd(geminiModel, tokensIn, tokensOut),
+        meta: { proposed_ops: result.operations.length, clarifications: result.clarifying_questions.length },
+      });
       setPlan(result);
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Gemini request failed.");
+      const msg = e instanceof Error ? e.message : "Gemini request failed.";
+      await recordTelemetry({
+        category: "ai",
+        name: "gemini.plan",
+        status: "error",
+        duration_ms: performance.now() - t0,
+        dataset_id: version.dataset_id,
+        model: geminiModel,
+        payload_level: aiDisclosureLevel,
+        tokens_in: tokensIn,
+        tokens_out: 0,
+        cost_usd: estimateCostUsd(geminiModel, tokensIn, 0),
+        error_message: msg,
+      });
+      setError(msg);
     } finally {
       setBusy(false);
     }

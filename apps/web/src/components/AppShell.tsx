@@ -4,6 +4,7 @@ import React, { useEffect } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
+  Activity,
   BookOpen,
   Cloud,
   GitCompareArrows,
@@ -41,6 +42,7 @@ const NAV_ITEMS = [
   { href: "/", label: "Workspace", icon: Layers },
   { href: "/compare", label: "Compare", icon: GitCompareArrows },
   { href: "/workflows", label: "Workflows", icon: Workflow },
+  { href: "/observability", label: "Observability", icon: Activity },
   { href: "/docs", label: "Docs & MCP", icon: BookOpen },
   { href: "/settings", label: "Settings", icon: Settings },
 ];

@@ -47,12 +47,56 @@ export interface LocalApprovalRecord {
   created_at: string;
 }
 
+export type TelemetryCategory = "engine" | "ai" | "upload" | "export" | "eval" | "security";
+export type TelemetryStatus = "ok" | "error" | "blocked";
+
+export interface TelemetryEvent {
+  id: string;
+  ts: string;
+  category: TelemetryCategory;
+  name: string;
+  status: TelemetryStatus;
+  duration_ms: number;
+  dataset_id?: string;
+  model?: string;
+  payload_level?: number;
+  tokens_in?: number;
+  tokens_out?: number;
+  cost_usd?: number;
+  rows_processed?: number;
+  error_message?: string;
+  meta?: Record<string, string | number | boolean | null>;
+}
+
+export interface EvalCaseResult {
+  id: string;
+  category: string;
+  passed: boolean;
+  duration_ms: number;
+  expected: string;
+  actual: string;
+  error?: string;
+}
+
+export interface EvalRunRecord {
+  id: string;
+  ts: string;
+  total: number;
+  passed: number;
+  failed: number;
+  duration_ms: number;
+  pass_rate_pct: number;
+  results: EvalCaseResult[];
+}
+
 class SheetPilotDB extends Dexie {
   datasets!: Table<LocalDatasetRecord, string>;
   versions!: Table<LocalVersionRecord, string>;
   operations!: Table<LocalOperationRecord, string>;
   workflows!: Table<SavedWorkflow, string>;
   approvals!: Table<LocalApprovalRecord, string>;
+  telemetry!: Table<TelemetryEvent, string>;
+  evalRuns!: Table<EvalRunRecord, string>;
 
   constructor() {
     super("sheetpilot_local_v1");
@@ -62,6 +106,15 @@ class SheetPilotDB extends Dexie {
       operations: "id, dataset_id, created_at",
       workflows: "id, created_at",
       approvals: "id, dataset_id, plan_hash",
+    });
+    this.version(2).stores({
+      datasets: "id, updated_at, name",
+      versions: "id, dataset_id, parent_id, version_no",
+      operations: "id, dataset_id, created_at",
+      workflows: "id, created_at",
+      approvals: "id, dataset_id, plan_hash",
+      telemetry: "id, ts, category, status, name",
+      evalRuns: "id, ts",
     });
   }
 }

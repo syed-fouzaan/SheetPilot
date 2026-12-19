@@ -165,3 +165,13 @@ def test_health_score_and_pending_mcp_approvals_queue(client: TestClient):
 
     pending_after = client.get("/api/v1/mcp/pending-approvals", headers=h1)
     assert not any(p["plan_id"] == plan_id for p in pending_after.json()["pending"])
+
+    # Observability summary & events reflect real actions
+    obs = client.get("/api/v1/observability/summary", headers=h1)
+    assert obs.status_code == 200
+    assert obs.json()["dataset_count"] == 1
+    assert obs.json()["audit_event_count"] >= 1
+
+    ev = client.get("/api/v1/observability/events", headers=h1)
+    assert ev.status_code == 200
+    assert len(ev.json()["events"]) >= 1
