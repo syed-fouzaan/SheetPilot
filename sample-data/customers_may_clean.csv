@@ -1,0 +1,12 @@
+customer_id,customer_name,email,phone,city,segment,signup_date,monthly_spend,age,status
+C-1001,Alice Johnson,alice@northstar.io,+14155550142,San Francisco,Enterprise,2026-01-15,4450.00,34,Active
+C-1002,Bob Smith,bob@acme.com,+14155550199,New York,SMB,2026-02-15,1250.00,29,Active
+C-1003,Charlie Patel,charlie.patel@gmail.com,+12125550133,New York,SMB,2026-04-03,1100.00,41,Active
+C-1004,Diana Ross,diana@ross-corp.com,+13125550174,Chicago,Enterprise,2026-03-08,18500.00,52,Active
+C-1006,Fiona Chen,fiona.chen@helix.dev,+16175550166,Boston,Startup,2026-03-04,790.00,27,Active
+C-1008,Hannah Lee,hannah.lee@orbit.co,+14155550155,San Francisco,SMB,2026-01-22,2100.00,31,Active
+C-1010,Julia Martinez,julia.m@sunbeam.org,+15125550144,Austin,Enterprise,2026-05-09,7200.00,45,Active
+C-1012,Maya Singh,maya@velox.ai,+14155550177,San Francisco,Enterprise,2026-04-18,9500.00,36,Active
+C-1014,Olivia Davis,olivia.davis@crest.io,+13125550130,Chicago,Mid-Market,2026-05-01,3100.00,40,Active
+C-1019,Liam Harper,liam@harper.io,+12065550149,Seattle,Startup,2026-06-02,650.00,25,Trial
+C-1020,Zara Ahmed,zara@vector.ai,+14155550185,San Francisco,Enterprise,2026-06-05,8900.00,39,Active

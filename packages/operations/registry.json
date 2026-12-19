@@ -1,0 +1,860 @@
+{
+  "schema_version": "1.0.0",
+  "description": "Canonical SheetPilot Operation Spec Registry — single source of truth for Python engine, TypeScript/DuckDB-Wasm engine, UI forms, Gemini AI planner, and MCP tools.",
+  "operations": [
+    {
+      "name": "remove_duplicates",
+      "version": "1.0.0",
+      "category": "cleaning",
+      "release": "R1",
+      "title": "Remove duplicates",
+      "description": "Remove rows sharing identical values across selected key columns (or all columns). Always uses stable __row_id tie-breaking.",
+      "destructive": true,
+      "reversible": true,
+      "params_schema": {
+        "type": "object",
+        "required": ["columns"],
+        "additionalProperties": false,
+        "properties": {
+          "columns": {
+            "type": "array",
+            "items": { "type": "string" },
+            "minItems": 1,
+            "description": "Columns used to detect duplicate rows"
+          },
+          "keep": {
+            "type": "string",
+            "enum": ["first", "last", "none"],
+            "default": "first",
+            "description": "Which row to keep when duplicates exist"
+          },
+          "trim": {
+            "type": "boolean",
+            "default": false,
+            "description": "Ignore leading and trailing whitespace when comparing"
+          },
+          "case_sensitive": {
+            "type": "boolean",
+            "default": true,
+            "description": "Treat uppercase and lowercase values as distinct"
+          }
+        }
+      },
+      "semantic_validators": ["columns_exist"],
+      "ui_hints": {
+        "icon": "CopyX",
+        "fields": [
+          { "name": "columns", "label": "Match columns", "widget": "multi_column" },
+          {
+            "name": "keep",
+            "label": "Keep",
+            "widget": "select",
+            "options": [
+              { "value": "first", "label": "First occurrence" },
+              { "value": "last", "label": "Last occurrence" },
+              { "value": "none", "label": "Drop all duplicates" }
+            ]
+          },
+          { "name": "trim", "label": "Trim whitespace before matching", "widget": "checkbox" },
+          { "name": "case_sensitive", "label": "Case-sensitive comparison", "widget": "checkbox" }
+        ]
+      },
+      "examples": [
+        { "columns": ["email"], "keep": "first", "trim": true, "case_sensitive": false }
+      ]
+    },
+    {
+      "name": "flag_duplicates",
+      "version": "1.0.0",
+      "category": "cleaning",
+      "release": "R1",
+      "title": "Flag duplicates",
+      "description": "Add a boolean column marking duplicate records without deleting any rows.",
+      "destructive": false,
+      "reversible": true,
+      "params_schema": {
+        "type": "object",
+        "required": ["columns"],
+        "additionalProperties": false,
+        "properties": {
+          "columns": {
+            "type": "array",
+            "items": { "type": "string" },
+            "minItems": 1
+          },
+          "flag_column": {
+            "type": "string",
+            "default": "is_duplicate",
+            "minLength": 1
+          },
+          "trim": {
+            "type": "boolean",
+            "default": true
+          },
+          "case_sensitive": {
+            "type": "boolean",
+            "default": false
+          }
+        }
+      },
+      "semantic_validators": ["columns_exist", "new_column_not_exists"],
+      "ui_hints": {
+        "icon": "Flag",
+        "fields": [
+          { "name": "columns", "label": "Match columns", "widget": "multi_column" },
+          { "name": "flag_column", "label": "New flag column name", "widget": "text" },
+          { "name": "trim", "label": "Trim whitespace before matching", "widget": "checkbox" },
+          { "name": "case_sensitive", "label": "Case-sensitive comparison", "widget": "checkbox" }
+        ]
+      },
+      "examples": [
+        { "columns": ["email"], "flag_column": "is_duplicate", "trim": true, "case_sensitive": false }
+      ]
+    },
+    {
+      "name": "handle_missing",
+      "version": "1.0.0",
+      "category": "cleaning",
+      "release": "R1",
+      "title": "Handle missing values",
+      "description": "Drop rows with missing values, fill with a constant/mean/median/mode/forward fill, or add a flag column.",
+      "destructive": false,
+      "destructive_when": { "strategy": "drop_rows" },
+      "reversible": true,
+      "params_schema": {
+        "type": "object",
+        "required": ["columns", "strategy"],
+        "additionalProperties": false,
+        "properties": {
+          "columns": {
+            "type": "array",
+            "items": { "type": "string" },
+            "minItems": 1
+          },
+          "strategy": {
+            "type": "string",
+            "enum": [
+              "drop_rows",
+              "fill_constant",
+              "fill_mean",
+              "fill_median",
+              "fill_mode",
+              "forward_fill",
+              "flag"
+            ],
+            "default": "fill_constant"
+          },
+          "fill_value": {
+            "type": "string",
+            "default": ""
+          },
+          "treat_empty_as_missing": {
+            "type": "boolean",
+            "default": true
+          },
+          "treat_sentinels_as_missing": {
+            "type": "boolean",
+            "default": false
+          }
+        }
+      },
+      "semantic_validators": ["columns_exist"],
+      "ui_hints": {
+        "icon": "CircleSlash2",
+        "fields": [
+          { "name": "columns", "label": "Target columns", "widget": "multi_column" },
+          {
+            "name": "strategy",
+            "label": "Strategy",
+            "widget": "select",
+            "options": [
+              { "value": "drop_rows", "label": "Drop rows (destructive)" },
+              { "value": "fill_constant", "label": "Fill with constant value" },
+              { "value": "fill_mean", "label": "Fill with mean (numeric)" },
+              { "value": "fill_median", "label": "Fill with median (numeric)" },
+              { "value": "fill_mode", "label": "Fill with most frequent (mode)" },
+              { "value": "forward_fill", "label": "Forward fill (previous row)" },
+              { "value": "flag", "label": "Add missing flag column (non-destructive)" }
+            ]
+          },
+          { "name": "fill_value", "label": "Constant value", "widget": "text", "show_when": { "strategy": "fill_constant" } },
+          { "name": "treat_empty_as_missing", "label": "Treat empty & whitespace strings as missing", "widget": "checkbox" },
+          { "name": "treat_sentinels_as_missing", "label": "Treat N/A, -, null, none as missing", "widget": "checkbox" }
+        ]
+      },
+      "examples": [
+        { "columns": ["email"], "strategy": "flag", "treat_empty_as_missing": true }
+      ]
+    },
+    {
+      "name": "normalize_text",
+      "version": "1.0.0",
+      "category": "cleaning",
+      "release": "R1",
+      "title": "Normalize text",
+      "description": "Trim leading/trailing whitespace, collapse repeated internal spaces, and standardize casing.",
+      "destructive": false,
+      "reversible": true,
+      "params_schema": {
+        "type": "object",
+        "required": ["columns"],
+        "additionalProperties": false,
+        "properties": {
+          "columns": {
+            "type": "array",
+            "items": { "type": "string" },
+            "minItems": 1
+          },
+          "trim": { "type": "boolean", "default": true },
+          "collapse_spaces": { "type": "boolean", "default": true },
+          "case": {
+            "type": "string",
+            "enum": ["unchanged", "lower", "upper", "title"],
+            "default": "unchanged"
+          }
+        }
+      },
+      "semantic_validators": ["columns_exist"],
+      "ui_hints": {
+        "icon": "Type",
+        "fields": [
+          { "name": "columns", "label": "Text columns", "widget": "multi_column" },
+          { "name": "trim", "label": "Trim leading/trailing spaces", "widget": "checkbox" },
+          { "name": "collapse_spaces", "label": "Collapse multiple internal spaces", "widget": "checkbox" },
+          {
+            "name": "case",
+            "label": "Letter case",
+            "widget": "select",
+            "options": [
+              { "value": "unchanged", "label": "Leave unchanged" },
+              { "value": "lower", "label": "lowercase" },
+              { "value": "upper", "label": "UPPERCASE" },
+              { "value": "title", "label": "Title Case" }
+            ]
+          }
+        ]
+      },
+      "examples": [
+        { "columns": ["customer_name"], "trim": true, "collapse_spaces": true, "case": "title" }
+      ]
+    },
+    {
+      "name": "normalize_dates",
+      "version": "1.0.0",
+      "category": "cleaning",
+      "release": "R1",
+      "title": "Normalize dates",
+      "description": "Parse dates using explicit source format priority (never guessing silently) and convert to a uniform target format.",
+      "destructive": false,
+      "reversible": true,
+      "params_schema": {
+        "type": "object",
+        "required": ["columns", "source_formats", "target_format"],
+        "additionalProperties": false,
+        "properties": {
+          "columns": {
+            "type": "array",
+            "items": { "type": "string" },
+            "minItems": 1
+          },
+          "source_formats": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "%Y-%m-%d",
+                "%d/%m/%Y",
+                "%m/%d/%Y",
+                "%d-%m-%Y",
+                "%m-%d-%Y",
+                "%Y/%m/%d",
+                "%d %b %Y",
+                "%d %B %Y",
+                "%b %d, %Y"
+              ]
+            },
+            "minItems": 1,
+            "default": ["%Y-%m-%d", "%d/%m/%Y", "%m/%d/%Y"]
+          },
+          "target_format": {
+            "type": "string",
+            "enum": ["%Y-%m-%d", "%d/%m/%Y", "%m/%d/%Y", "%d-%m-%Y"],
+            "default": "%Y-%m-%d"
+          },
+          "on_error": {
+            "type": "string",
+            "enum": ["keep", "null", "flag"],
+            "default": "keep"
+          }
+        }
+      },
+      "semantic_validators": ["columns_exist"],
+      "ui_hints": {
+        "icon": "Calendar",
+        "fields": [
+          { "name": "columns", "label": "Date columns", "widget": "multi_column" },
+          {
+            "name": "source_formats",
+            "label": "Accepted input formats (priority order)",
+            "widget": "multi_select",
+            "options": [
+              { "value": "%Y-%m-%d", "label": "YYYY-MM-DD (ISO)" },
+              { "value": "%d/%m/%Y", "label": "DD/MM/YYYY" },
+              { "value": "%m/%d/%Y", "label": "MM/DD/YYYY" },
+              { "value": "%d-%m-%Y", "label": "DD-MM-YYYY" },
+              { "value": "%m-%d-%Y", "label": "MM-DD-YYYY" },
+              { "value": "%Y/%m/%d", "label": "YYYY/MM/DD" },
+              { "value": "%d %b %Y", "label": "DD Mon YYYY" },
+              { "value": "%d %B %Y", "label": "DD Month YYYY" },
+              { "value": "%b %d, %Y", "label": "Mon DD, YYYY" }
+            ]
+          },
+          {
+            "name": "target_format",
+            "label": "Target format",
+            "widget": "select",
+            "options": [
+              { "value": "%Y-%m-%d", "label": "YYYY-MM-DD (ISO 8601)" },
+              { "value": "%d/%m/%Y", "label": "DD/MM/YYYY" },
+              { "value": "%m/%d/%Y", "label": "MM/DD/YYYY" },
+              { "value": "%d-%m-%Y", "label": "DD-MM-YYYY" }
+            ]
+          },
+          {
+            "name": "on_error",
+            "label": "On unparseable value",
+            "widget": "select",
+            "options": [
+              { "value": "keep", "label": "Keep original value" },
+              { "value": "null", "label": "Set to NULL" },
+              { "value": "flag", "label": "Keep value & add error flag column" }
+            ]
+          }
+        ]
+      },
+      "examples": [
+        { "columns": ["order_date"], "source_formats": ["%Y-%m-%d", "%d/%m/%Y"], "target_format": "%Y-%m-%d", "on_error": "flag" }
+      ]
+    },
+    {
+      "name": "validate_numeric",
+      "version": "1.0.0",
+      "category": "cleaning",
+      "release": "R1",
+      "title": "Validate numeric range",
+      "description": "Add a boolean flag column marking values outside explicit min/max bounds or non-numeric entries.",
+      "destructive": false,
+      "reversible": true,
+      "params_schema": {
+        "type": "object",
+        "required": ["columns"],
+        "additionalProperties": false,
+        "properties": {
+          "columns": { "type": "array", "items": { "type": "string" }, "minItems": 1 },
+          "min": { "type": ["number", "null"], "default": null },
+          "max": { "type": ["number", "null"], "default": null },
+          "allow_null": { "type": "boolean", "default": true }
+        }
+      },
+      "semantic_validators": ["columns_exist"],
+      "ui_hints": {
+        "icon": "ShieldCheck",
+        "fields": [
+          { "name": "columns", "label": "Numeric columns", "widget": "multi_column" },
+          { "name": "min", "label": "Minimum allowed (optional)", "widget": "number" },
+          { "name": "max", "label": "Maximum allowed (optional)", "widget": "number" },
+          { "name": "allow_null", "label": "Allow NULL values as valid", "widget": "checkbox" }
+        ]
+      },
+      "examples": [
+        { "columns": ["age"], "min": 0, "max": 120, "allow_null": true }
+      ]
+    },
+    {
+      "name": "rename_columns",
+      "version": "1.0.0",
+      "category": "transform",
+      "release": "R1",
+      "title": "Rename columns",
+      "description": "Rename one or more columns using an explicit old-to-new name mapping.",
+      "destructive": false,
+      "reversible": true,
+      "params_schema": {
+        "type": "object",
+        "required": ["mapping"],
+        "additionalProperties": false,
+        "properties": {
+          "mapping": {
+            "type": "object",
+            "additionalProperties": { "type": "string", "minLength": 1 }
+          }
+        }
+      },
+      "semantic_validators": ["mapping_keys_exist"],
+      "ui_hints": {
+        "icon": "PencilLine",
+        "fields": [
+          { "name": "mapping", "label": "Column renames", "widget": "column_mapping" }
+        ]
+      },
+      "examples": [
+        { "mapping": { "cust_nm": "customer_name" } }
+      ]
+    },
+    {
+      "name": "reorder_columns",
+      "version": "1.0.0",
+      "category": "transform",
+      "release": "R1",
+      "title": "Reorder columns",
+      "description": "Reorder dataset columns into a specified sequence.",
+      "destructive": false,
+      "reversible": true,
+      "params_schema": {
+        "type": "object",
+        "required": ["order"],
+        "additionalProperties": false,
+        "properties": {
+          "order": {
+            "type": "array",
+            "items": { "type": "string" },
+            "minItems": 1
+          }
+        }
+      },
+      "semantic_validators": ["columns_exist"],
+      "ui_hints": {
+        "icon": "ArrowLeftRight",
+        "fields": [
+          { "name": "order", "label": "Column order (remaining appended)", "widget": "multi_column" }
+        ]
+      },
+      "examples": [
+        { "order": ["id", "name", "email"] }
+      ]
+    },
+    {
+      "name": "remove_columns",
+      "version": "1.0.0",
+      "category": "transform",
+      "release": "R1",
+      "title": "Remove columns",
+      "description": "Remove selected columns from the new dataset version (original remains preserved).",
+      "destructive": true,
+      "reversible": true,
+      "params_schema": {
+        "type": "object",
+        "required": ["columns"],
+        "additionalProperties": false,
+        "properties": {
+          "columns": {
+            "type": "array",
+            "items": { "type": "string" },
+            "minItems": 1
+          }
+        }
+      },
+      "semantic_validators": ["columns_exist", "not_all_columns"],
+      "ui_hints": {
+        "icon": "Trash2",
+        "fields": [
+          { "name": "columns", "label": "Columns to drop", "widget": "multi_column" }
+        ]
+      },
+      "examples": [
+        { "columns": ["temp_notes"] }
+      ]
+    },
+    {
+      "name": "filter_rows",
+      "version": "1.0.0",
+      "category": "transform",
+      "release": "R1",
+      "title": "Filter rows",
+      "description": "Keep rows matching a safe, typed predicate tree (no free-form SQL expressions).",
+      "destructive": true,
+      "reversible": true,
+      "params_schema": {
+        "type": "object",
+        "required": ["conditions"],
+        "additionalProperties": false,
+        "properties": {
+          "logic": { "type": "string", "enum": ["and", "or"], "default": "and" },
+          "conditions": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "object",
+              "required": ["column", "operator"],
+              "additionalProperties": false,
+              "properties": {
+                "column": { "type": "string" },
+                "operator": {
+                  "type": "string",
+                  "enum": [
+                    "eq",
+                    "neq",
+                    "gt",
+                    "gte",
+                    "lt",
+                    "lte",
+                    "contains",
+                    "not_contains",
+                    "starts_with",
+                    "ends_with",
+                    "is_null",
+                    "is_not_null"
+                  ]
+                },
+                "value": { "type": ["string", "number", "boolean", "null"] }
+              }
+            }
+          }
+        }
+      },
+      "semantic_validators": ["condition_columns_exist"],
+      "ui_hints": {
+        "icon": "Filter",
+        "fields": [
+          {
+            "name": "logic",
+            "label": "Match",
+            "widget": "select",
+            "options": [
+              { "value": "and", "label": "ALL conditions (AND)" },
+              { "value": "or", "label": "ANY condition (OR)" }
+            ]
+          },
+          { "name": "conditions", "label": "Conditions", "widget": "filter_builder" }
+        ]
+      },
+      "examples": [
+        { "logic": "and", "conditions": [{ "column": "status", "operator": "eq", "value": "active" }] }
+      ]
+    },
+    {
+      "name": "sort_rows",
+      "version": "1.0.0",
+      "category": "transform",
+      "release": "R1",
+      "title": "Sort rows",
+      "description": "Sort rows deterministically by one or more columns, with __row_id as the final tie-breaker.",
+      "destructive": false,
+      "reversible": true,
+      "params_schema": {
+        "type": "object",
+        "required": ["keys"],
+        "additionalProperties": false,
+        "properties": {
+          "keys": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "object",
+              "required": ["column", "direction"],
+              "additionalProperties": false,
+              "properties": {
+                "column": { "type": "string" },
+                "direction": { "type": "string", "enum": ["asc", "desc"], "default": "asc" },
+                "nulls": { "type": "string", "enum": ["first", "last"], "default": "last" }
+              }
+            }
+          }
+        }
+      },
+      "semantic_validators": ["sort_keys_exist"],
+      "ui_hints": {
+        "icon": "ArrowUpDown",
+        "fields": [
+          { "name": "keys", "label": "Sort keys", "widget": "sort_builder" }
+        ]
+      },
+      "examples": [
+        { "keys": [{ "column": "amount", "direction": "desc", "nulls": "last" }] }
+      ]
+    },
+    {
+      "name": "change_type",
+      "version": "1.0.0",
+      "category": "transform",
+      "release": "R1",
+      "title": "Change column type",
+      "description": "Cast a column to a canonical type (string, int64, float64, boolean, date). Unparseable values are safely handled per on_error.",
+      "destructive": false,
+      "reversible": true,
+      "params_schema": {
+        "type": "object",
+        "required": ["column", "target_type"],
+        "additionalProperties": false,
+        "properties": {
+          "column": { "type": "string" },
+          "target_type": {
+            "type": "string",
+            "enum": ["string", "int64", "float64", "boolean", "date"]
+          },
+          "on_error": {
+            "type": "string",
+            "enum": ["null", "keep_as_string"],
+            "default": "null"
+          }
+        }
+      },
+      "semantic_validators": ["single_column_exists"],
+      "ui_hints": {
+        "icon": "Binary",
+        "fields": [
+          { "name": "column", "label": "Column", "widget": "column" },
+          {
+            "name": "target_type",
+            "label": "Target type",
+            "widget": "select",
+            "options": [
+              { "value": "string", "label": "Text (string)" },
+              { "value": "int64", "label": "Integer (int64)" },
+              { "value": "float64", "label": "Decimal / Float (float64)" },
+              { "value": "boolean", "label": "Boolean (true/false)" },
+              { "value": "date", "label": "Date (ISO YYYY-MM-DD)" }
+            ]
+          },
+          {
+            "name": "on_error",
+            "label": "If cast fails",
+            "widget": "select",
+            "options": [
+              { "value": "null", "label": "Set unparseable cells to NULL" },
+              { "value": "keep_as_string", "label": "Abort & keep original column as string" }
+            ]
+          }
+        ]
+      },
+      "examples": [
+        { "column": "quantity", "target_type": "int64", "on_error": "null" }
+      ]
+    },
+    {
+      "name": "split_column",
+      "version": "1.0.0",
+      "category": "transform",
+      "release": "R2",
+      "title": "Split column",
+      "description": "Split a text column by a fixed delimiter into new named columns.",
+      "destructive": false,
+      "reversible": true,
+      "params_schema": {
+        "type": "object",
+        "required": ["column", "delimiter", "output_columns"],
+        "additionalProperties": false,
+        "properties": {
+          "column": { "type": "string" },
+          "delimiter": { "type": "string", "minLength": 1, "default": "," },
+          "output_columns": {
+            "type": "array",
+            "items": { "type": "string", "minLength": 1 },
+            "minItems": 2
+          },
+          "drop_source": { "type": "boolean", "default": false }
+        }
+      },
+      "semantic_validators": ["single_column_exists"],
+      "ui_hints": {
+        "icon": "Columns2",
+        "fields": [
+          { "name": "column", "label": "Source column", "widget": "column" },
+          { "name": "delimiter", "label": "Delimiter", "widget": "text" },
+          { "name": "output_columns", "label": "New column names (comma-separated)", "widget": "string_list" },
+          { "name": "drop_source", "label": "Remove original column", "widget": "checkbox" }
+        ]
+      },
+      "examples": [
+        { "column": "full_name", "delimiter": " ", "output_columns": ["first_name", "last_name"], "drop_source": false }
+      ]
+    },
+    {
+      "name": "combine_columns",
+      "version": "1.0.0",
+      "category": "transform",
+      "release": "R2",
+      "title": "Combine columns",
+      "description": "Concatenate two or more columns into a new column with a separator.",
+      "destructive": false,
+      "reversible": true,
+      "params_schema": {
+        "type": "object",
+        "required": ["columns", "output_column"],
+        "additionalProperties": false,
+        "properties": {
+          "columns": {
+            "type": "array",
+            "items": { "type": "string" },
+            "minItems": 2
+          },
+          "separator": { "type": "string", "default": " " },
+          "output_column": { "type": "string", "minLength": 1 },
+          "skip_nulls": { "type": "boolean", "default": true }
+        }
+      },
+      "semantic_validators": ["columns_exist"],
+      "ui_hints": {
+        "icon": "Merge",
+        "fields": [
+          { "name": "columns", "label": "Columns to combine", "widget": "multi_column" },
+          { "name": "separator", "label": "Separator", "widget": "text" },
+          { "name": "output_column", "label": "New column name", "widget": "text" },
+          { "name": "skip_nulls", "label": "Skip empty / NULL parts", "widget": "checkbox" }
+        ]
+      },
+      "examples": [
+        { "columns": ["first_name", "last_name"], "separator": " ", "output_column": "full_name", "skip_nulls": true }
+      ]
+    },
+    {
+      "name": "normalize_categories",
+      "version": "1.0.0",
+      "category": "cleaning",
+      "release": "R2",
+      "title": "Normalize categories",
+      "description": "Map inconsistent category variants (e.g. 'M', 'male', 'MALE') to approved canonical labels.",
+      "destructive": false,
+      "reversible": true,
+      "params_schema": {
+        "type": "object",
+        "required": ["column", "mapping"],
+        "additionalProperties": false,
+        "properties": {
+          "column": { "type": "string" },
+          "mapping": {
+            "type": "object",
+            "additionalProperties": { "type": "string" }
+          },
+          "case_sensitive": { "type": "boolean", "default": false }
+        }
+      },
+      "semantic_validators": ["single_column_exists"],
+      "ui_hints": {
+        "icon": "Tags",
+        "fields": [
+          { "name": "column", "label": "Category column", "widget": "column" },
+          { "name": "mapping", "label": "Variant → canonical mapping", "widget": "value_mapping" },
+          { "name": "case_sensitive", "label": "Case-sensitive matching", "widget": "checkbox" }
+        ]
+      },
+      "examples": [
+        { "column": "gender", "mapping": { "m": "Male", "male": "Male", "f": "Female", "female": "Female" }, "case_sensitive": false }
+      ]
+    },
+    {
+      "name": "flag_outliers",
+      "version": "1.0.0",
+      "category": "cleaning",
+      "release": "R2",
+      "title": "Flag statistical outliers",
+      "description": "Flag values exceeding IQR or z-score thresholds in a new boolean column (never auto-deletes).",
+      "destructive": false,
+      "reversible": true,
+      "params_schema": {
+        "type": "object",
+        "required": ["column"],
+        "additionalProperties": false,
+        "properties": {
+          "column": { "type": "string" },
+          "method": { "type": "string", "enum": ["iqr", "zscore"], "default": "iqr" },
+          "threshold": { "type": "number", "default": 1.5, "minimum": 0.1 },
+          "flag_column": { "type": "string", "default": "" }
+        }
+      },
+      "semantic_validators": ["single_column_exists"],
+      "ui_hints": {
+        "icon": "Activity",
+        "fields": [
+          { "name": "column", "label": "Numeric column", "widget": "column" },
+          {
+            "name": "method",
+            "label": "Detection method",
+            "widget": "select",
+            "options": [
+              { "value": "iqr", "label": "IQR fence (Q1 - k·IQR, Q3 + k·IQR)" },
+              { "value": "zscore", "label": "Z-score (|x - mean| / std > k)" }
+            ]
+          },
+          { "name": "threshold", "label": "Threshold (k — 1.5 for IQR, 3.0 for z-score)", "widget": "number" },
+          { "name": "flag_column", "label": "Flag column name (optional)", "widget": "text" }
+        ]
+      },
+      "examples": [
+        { "column": "amount", "method": "iqr", "threshold": 1.5 }
+      ]
+    },
+    {
+      "name": "normalize_phone",
+      "version": "1.0.0",
+      "category": "cleaning",
+      "release": "R2",
+      "title": "Normalize phone numbers",
+      "description": "Strip punctuation from phone numbers and apply an explicit country code / E.164 format.",
+      "destructive": false,
+      "reversible": true,
+      "params_schema": {
+        "type": "object",
+        "required": ["column"],
+        "additionalProperties": false,
+        "properties": {
+          "column": { "type": "string" },
+          "default_country_code": { "type": "string", "default": "+1" },
+          "output_format": { "type": "string", "enum": ["e164", "digits_only"], "default": "e164" }
+        }
+      },
+      "semantic_validators": ["single_column_exists"],
+      "ui_hints": {
+        "icon": "Phone",
+        "fields": [
+          { "name": "column", "label": "Phone column", "widget": "column" },
+          { "name": "default_country_code", "label": "Default country code", "widget": "text" },
+          {
+            "name": "output_format",
+            "label": "Output format",
+            "widget": "select",
+            "options": [
+              { "value": "e164", "label": "E.164 (+14155550199)" },
+              { "value": "digits_only", "label": "Digits only (4155550199)" }
+            ]
+          }
+        ]
+      },
+      "examples": [
+        { "column": "phone", "default_country_code": "+1", "output_format": "e164" }
+      ]
+    },
+    {
+      "name": "validate_email",
+      "version": "1.0.0",
+      "category": "cleaning",
+      "release": "R2",
+      "title": "Validate email addresses",
+      "description": "Add a boolean flag column checking email values against a clear RFC-style pattern without altering originals.",
+      "destructive": false,
+      "reversible": true,
+      "params_schema": {
+        "type": "object",
+        "required": ["column"],
+        "additionalProperties": false,
+        "properties": {
+          "column": { "type": "string" },
+          "flag_column": { "type": "string", "default": "" },
+          "allow_null": { "type": "boolean", "default": true }
+        }
+      },
+      "semantic_validators": ["single_column_exists"],
+      "ui_hints": {
+        "icon": "MailCheck",
+        "fields": [
+          { "name": "column", "label": "Email column", "widget": "column" },
+          { "name": "flag_column", "label": "Flag column name (optional)", "widget": "text" },
+          { "name": "allow_null", "label": "Treat NULL as valid (not flagged)", "widget": "checkbox" }
+        ]
+      },
+      "examples": [
+        { "column": "email", "allow_null": true }
+      ]
+    }
+  ]
+}

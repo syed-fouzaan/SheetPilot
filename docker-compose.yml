@@ -1,0 +1,67 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: sheetpilot
+      POSTGRES_USER: sheetpilot
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-sheetpilot_dev_pass}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U sheetpilot"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  redis:
+    image: redis:7-alpine
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  api:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.api
+    ports:
+      - "8000:8000"
+    environment:
+      ENVIRONMENT: production
+      SECRET_KEY: ${SECRET_KEY:-change-me-to-a-long-random-secret-key}
+      DATABASE_URL: postgresql+psycopg://sheetpilot:${POSTGRES_PASSWORD:-sheetpilot_dev_pass}@postgres:5432/sheetpilot
+      REDIS_URL: redis://redis:6379/0
+      BLOB_BACKEND: local
+      LOCAL_BLOB_DIR: /app/data/blobs
+      ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-http://localhost:3000}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GEMINI_MODEL: ${GEMINI_MODEL:-gemini-2.5-flash}
+    volumes:
+      - blobs:/app/data/blobs
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  worker:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.api
+    command: ["rq", "worker", "default", "heavy", "ai", "--url", "redis://redis:6379/0"]
+    environment:
+      DATABASE_URL: postgresql+psycopg://sheetpilot:${POSTGRES_PASSWORD:-sheetpilot_dev_pass}@postgres:5432/sheetpilot
+      REDIS_URL: redis://redis:6379/0
+      LOCAL_BLOB_DIR: /app/data/blobs
+    volumes:
+      - blobs:/app/data/blobs
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+volumes:
+  pgdata:
+  blobs:

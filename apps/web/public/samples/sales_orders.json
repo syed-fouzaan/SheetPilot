@@ -1,0 +1,134 @@
+[
+  {
+    "order_id": "ORD-9001",
+    "order_date": "2026-04-02",
+    "region": "North",
+    "channel": "web",
+    "product": "Pro Plan",
+    "units": 4,
+    "unit_price": 49.0,
+    "revenue": 196.0,
+    "customer": { "name": "Alice Johnson", "tier": "Enterprise" }
+  },
+  {
+    "order_id": "ORD-9002",
+    "order_date": "02/04/2026",
+    "region": "north",
+    "channel": "Web",
+    "product": "Team Seat",
+    "units": 12,
+    "unit_price": 19.0,
+    "revenue": 228.0,
+    "customer": { "name": "Bob Smith", "tier": "SMB" }
+  },
+  {
+    "order_id": "ORD-9003",
+    "order_date": "2026-04-05",
+    "region": "South",
+    "channel": "Partner",
+    "product": "Enterprise Suite",
+    "units": 2,
+    "unit_price": 499.0,
+    "revenue": 998.0,
+    "customer": { "name": "Diana Ross", "tier": "Enterprise" }
+  },
+  {
+    "order_id": "ORD-9004",
+    "order_date": "2026-04-07",
+    "region": "West",
+    "channel": "WEB",
+    "product": "Pro Plan",
+    "units": 6,
+    "unit_price": 49.0,
+    "revenue": 294.0,
+    "customer": { "name": "Maya Singh", "tier": "Enterprise" }
+  },
+  {
+    "order_id": "ORD-9005",
+    "order_date": "2026-04-08",
+    "region": "East",
+    "channel": "Direct",
+    "product": "Analytics Add-on",
+    "units": 3,
+    "unit_price": 79.0,
+    "revenue": 237.0,
+    "customer": { "name": "Fiona Chen", "tier": "Startup" }
+  },
+  {
+    "order_id": "ORD-9006",
+    "order_date": "2026-04-10",
+    "region": "West",
+    "channel": "web",
+    "product": "Pro Plan",
+    "units": 8,
+    "unit_price": 49.0,
+    "revenue": 392.0,
+    "customer": { "name": "Priya Nair", "tier": "Mid-Market" }
+  },
+  {
+    "order_id": "ORD-9007",
+    "order_date": "2026-04-11",
+    "region": "South",
+    "channel": "Direct",
+    "product": "Enterprise Suite",
+    "units": 1,
+    "unit_price": 499.0,
+    "revenue": 499.0,
+    "customer": { "name": "Julia Martinez", "tier": "Enterprise" }
+  },
+  {
+    "order_id": "ORD-9008",
+    "order_date": "2026-04-14",
+    "region": "North",
+    "channel": "Partner",
+    "product": "Team Seat",
+    "units": 25,
+    "unit_price": 19.0,
+    "revenue": 475.0,
+    "customer": { "name": "Sofia Morales", "tier": "Enterprise" }
+  },
+  {
+    "order_id": "ORD-9009",
+    "order_date": "2026-04-16",
+    "region": "East",
+    "channel": "Web",
+    "product": "Analytics Add-on",
+    "units": 2,
+    "unit_price": 79.0,
+    "revenue": 158.0,
+    "customer": { "name": "Rafael Silva", "tier": "SMB" }
+  },
+  {
+    "order_id": "ORD-9010",
+    "order_date": "2026-04-19",
+    "region": "West",
+    "channel": "Direct",
+    "product": "Enterprise Suite",
+    "units": 5,
+    "unit_price": 499.0,
+    "revenue": 2495.0,
+    "customer": { "name": "Zara Ahmed", "tier": "Enterprise" }
+  },
+  {
+    "order_id": "ORD-9002",
+    "order_date": "02/04/2026",
+    "region": "north",
+    "channel": "Web",
+    "product": "Team Seat",
+    "units": 12,
+    "unit_price": 19.0,
+    "revenue": 228.0,
+    "customer": { "name": "Bob Smith", "tier": "SMB" }
+  },
+  {
+    "order_id": "ORD-9011",
+    "order_date": "2026-04-21",
+    "region": "North",
+    "channel": "web",
+    "product": "Pro Plan",
+    "units": null,
+    "unit_price": 49.0,
+    "revenue": null,
+    "customer": { "name": "Hannah Lee", "tier": "SMB" }
+  }
+]

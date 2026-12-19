@@ -1,0 +1,21 @@
+customer_id,customer_name,email,phone,city,segment,signup_date,monthly_spend,age,status
+C-1001,  Alice Johnson  ,alice@northstar.io,(415) 555-0142,San Francisco,Enterprise,2026-01-15,4200.50,34,Active
+C-1002,bob smith,BOB@ACME.COM,415.555.0199,new york,SMB,15/02/2026,1250.00,29,active
+C-1003,Charlie  Patel,charlie.patel@gmail.com,+1 212 555 0133,New York,smb,03/04/2026,980.25,41,ACTIVE
+C-1001,Alice Johnson,ALICE@NORTHSTAR.IO,(415) 555-0142,San Francisco,Enterprise,2026-01-15,4200.50,34,Active
+C-1004,Diana Ross,,+1-312-555-0174,Chicago,Enterprise,2026-03-08,18500.00,52,Active
+C-1005,Evan Wright,not-an-email,312 555 0111,  chicago ,Startup,2026-02-28,450.00,-5,Churned
+C-1006,Fiona Chen,fiona.chen@helix.dev,(617) 555-0166,Boston,startup,04/03/2026,610.75,27,Active
+C-1007,George Kim,george@kinetix.ai,617-555-0188,Boston,ENT,2026-04-01,N/A,38,Active
+C-1008,Hannah Lee,hannah.lee@orbit.co,415-555-0155,san francisco,Small Business,2026-01-22,2100.00,31,Paused
+C-1009,Ian Brooks,ian@brooks.io,(206) 555-0123,Seattle,SMB,2026-03-19,1420.40,145,Active
+C-1010,Julia   Martinez,julia.m@sunbeam.org,+1-512-555-0144,Austin,Enterprise,09/05/2026,6800.00,45,active
+C-1002,Bob Smith,bob@acme.com,415-555-0199,New York,SMB,2026-02-15,1250.00,29,Active
+C-1011,Kevin O'Connor,kevin@emerald.io,,Austin,Startup,2026-04-12,320.00,24,Trial
+C-1012,Maya Singh,maya@velox.ai,(415) 555-0177,San Francisco,Enterprise,2026-04-18,9500.00,36,Active
+C-1013,Noah Bennett,noah@@broken..com,206.555.0191,Seattle,smb,2026-02-05,890.00,33,Active
+C-1014,Olivia Davis,olivia.davis@crest.io,(312) 555-0130,Chicago,Mid-Market,2026-05-01,3100.00,40,Active
+C-1015,Priya Nair,priya@zenith.co,+1 415 555 0160,San Francisco,Mid Market,2026-05-10,3450.25,28,Active
+C-1016,Quinn Taylor,   ,512 555 0180,Austin,Startup,2026-05-14,0.00,26,Trial
+C-1017,Rafael Silva,rafael@brava.dev,+1-617-555-0122,Boston,SMB,2026-05-20,1780.00,37,Active
+C-1018,Sofia Morales,sofia@lumina.ai,(212) 555-0198,New York,Enterprise,2026-05-25,11200.00,43,Active

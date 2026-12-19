@@ -1,0 +1,158 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* =====================================================================
+   SheetPilot Semantic Design Tokens (better-colors + better-ui discipline)
+   - Single neutral ramp, single brand accent (precision teal), distinct status hues
+   - Hex sRGB fallbacks first, zero raw literals in components
+   - One switching mechanism: .dark class on <html>
+   ===================================================================== */
+
+:root {
+  color-scheme: light;
+
+  --color-bg-page: #f7f8fa;
+  --color-bg-surface: #ffffff;
+  --color-bg-elevated: #ffffff;
+  --color-bg-subtle: #f1f3f6;
+  --color-bg-hover: #e8ecf1;
+
+  --color-text-primary: #0f172a;
+  --color-text-secondary: #475569;
+  --color-text-muted: #64748b;
+  --color-text-inverse: #ffffff;
+
+  --color-border-subtle: #e9edf2;
+  --color-border-default: #dce2ea;
+  --color-border-strong: #c2cbd7;
+
+  /* Brand accent: Precision Teal */
+  --color-accent-solid: #0f766e;
+  --color-accent-hover: #0d625b;
+  --color-accent-soft: #e6f4f2;
+  --color-accent-text: #0f625c;
+
+  /* Semantic status hues (all >15° apart from accent hue) */
+  --color-status-success: #15803d;
+  --color-status-success-soft: #eaf6ee;
+  --color-status-warn: #b45309;
+  --color-status-warn-soft: #fdf3e3;
+  --color-status-danger: #b91c1c;
+  --color-status-danger-soft: #fcecec;
+  --color-status-info: #1d4ed8;
+  --color-status-info-soft: #ebf1fc;
+
+  --shadow-surface: 0 1px 2px rgba(15, 23, 42, 0.04), 0 0 0 1px rgba(15, 23, 42, 0.04);
+  --shadow-elevated: 0 10px 30px -10px rgba(15, 23, 42, 0.14), 0 2px 6px rgba(15, 23, 42, 0.06);
+}
+
+.dark {
+  color-scheme: dark;
+
+  --color-bg-page: #0b0e14;
+  --color-bg-surface: #121721;
+  --color-bg-elevated: #171e2b;
+  --color-bg-subtle: #1a2230;
+  --color-bg-hover: #222c3d;
+
+  --color-text-primary: #eef2f7;
+  --color-text-secondary: #a8b4c4;
+  --color-text-muted: #7c8a9e;
+  --color-text-inverse: #0b0e14;
+
+  --color-border-subtle: #1e2636;
+  --color-border-default: #263144;
+  --color-border-strong: #3a4760;
+
+  --color-accent-solid: #14b8a6;
+  --color-accent-hover: #2dd4bf;
+  --color-accent-soft: rgba(20, 184, 166, 0.14);
+  --color-accent-text: #5eead4;
+
+  --color-status-success: #4ade80;
+  --color-status-success-soft: rgba(74, 222, 128, 0.12);
+  --color-status-warn: #fbbf24;
+  --color-status-warn-soft: rgba(251, 191, 36, 0.12);
+  --color-status-danger: #f87171;
+  --color-status-danger-soft: rgba(248, 113, 113, 0.13);
+  --color-status-info: #60a5fa;
+  --color-status-info-soft: rgba(96, 165, 250, 0.12);
+
+  --shadow-surface: 0 1px 2px rgba(0, 0, 0, 0.35), 0 0 0 1px rgba(255, 255, 255, 0.04);
+  --shadow-elevated: 0 16px 40px -12px rgba(0, 0, 0, 0.6), 0 0 0 1px rgba(255, 255, 255, 0.06);
+}
+
+html {
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  scroll-padding-block-start: 64px;
+}
+
+body {
+  background-color: var(--color-bg-page);
+  color: var(--color-text-primary);
+  font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+}
+
+/* Tabular numbers on counters, KPIs, and grid metrics */
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Scroll containment on drawers, modals, and popovers */
+.contain-scroll {
+  overscroll-behavior: contain;
+}
+
+/* Deliberate wrapping utilities */
+.text-balance {
+  text-wrap: balance;
+}
+.text-pretty {
+  text-wrap: pretty;
+}
+
+/* Refined selection */
+::selection {
+  background-color: var(--color-accent-soft);
+  color: var(--color-accent-text);
+}
+
+/* Accessible focus ring */
+:focus-visible {
+  outline: 2px solid var(--color-accent-solid);
+  outline-offset: 2px;
+}
+
+/* Subtle custom scrollbars for dense data grids */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: var(--color-border-strong);
+  border-radius: 999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: var(--color-text-muted);
+}
+
+/* Ensure touch controls have crisp tap feedback */
+button,
+a {
+  -webkit-tap-highlight-color: transparent;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

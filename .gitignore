@@ -1,0 +1,57 @@
+# SheetPilot — Dependencies, builds, secrets, and local reference assets
+
+# Reference PDFs & local skill bundles (not part of the product repo)
+new skills/
+.knox/
+*.pdf
+
+# Secrets & env
+.env
+.env.local
+.env.*.local
+!.env.example
+
+# Netlify local state (CRITICAL: never commit)
+.netlify/
+
+# Node / pnpm / Next.js
+node_modules/
+.pnpm-store/
+apps/web/.next/
+apps/web/out/
+apps/web/dist/
+*.tsbuildinfo
+
+# Python / uv / pytest
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+*.egg-info/
+dist/
+build/
+
+# Local storage & databases
+data/
+blobs/
+*.db
+*.db-journal
+*.sqlite
+*.sqlite3
+*.parquet
+!tests/conformance/**/*.parquet
+
+# OS & editors
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.log
+coverage/
+htmlcov/
+playwright-report/
+test-results/
