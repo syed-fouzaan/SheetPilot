@@ -35,9 +35,9 @@ venv/
 dist/
 build/
 
-# Local storage & databases
-data/
-blobs/
+# Local storage & databases (root-only so apps/web/src/data/ is tracked!)
+/data/
+/blobs/
 *.db
 *.db-journal
 *.sqlite
